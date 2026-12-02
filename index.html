@@ -186,6 +186,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--in
 .back svg text{font-size:24px}
 @media (max-width:900px){header.top{position:static}.sim-grid>.lib{order:2}}
 
+.map3d{aspect-ratio:1/1;max-height:72vh;width:100%;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 40%,var(--bg),var(--bg3));border:1px solid var(--line);touch-action:none}
+.map3d canvas{cursor:grab}.map3d canvas:active{cursor:grabbing}
+.m3-ctl{position:absolute;left:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;z-index:2}
+.m3-ctl .btn{min-height:40px;padding:0 12px;background:var(--bg);font-size:14px}
+.m3-hint{position:absolute;top:8px;left:0;right:0;text-align:center;font-size:13px;color:var(--mut);margin:0;pointer-events:none}
+
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=t&&t.rows[0]&&t.rows[0].cells[i]?t.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -234,8 +240,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--in
  <section class="view band" id="v-mapa"><div class="wrap"><h2 style="margin-top:0">Mapa interactivo de auscultación</h2>
   <p class="lead">Elegí un sonido y tocá cada foco: el audio cambia según la localización. Los círculos muestran dónde es más intenso el soplo y las flechas, su irradiación característica.</p>
   <div class="map-grid">
-   <div><div class="chest-wrap"><div class="fig chest"><svg id="chestF" viewBox="0 0 400 340" role="img" aria-label="Tórax anterior con focos de auscultación"></svg></div><div><div class="fig back"><svg id="chestB" viewBox="0 0 400 340" role="img" aria-label="Espalda con foco interescapular"></svg></div><p class="note" style="text-align:center;margin:4px 0 0">Espalda</p></div></div>
-   <p class="note">Esquema del tórax de un niño. En lactantes el ápex suele estar en el 4.º EIC, algo por fuera de la línea medioclavicular.</p></div>
+   <div><div class="seg" id="mapMode" role="group" aria-label="Tipo de vista" style="margin-bottom:10px"><button data-v="3d">Tórax 3D</button><button data-v="2d">Esquema 2D</button></div>
+   <div id="m3wrap" class="fig map3d" hidden><canvas id="map3d" aria-label="Tórax 3D con focos de auscultación"></canvas>
+    <div class="m3-ctl"><button class="btn" data-view="0">Frente</button><button class="btn" data-view="1.5708">Izq.</button><button class="btn" data-view="3.1416">Espalda</button><button class="btn" data-zoom="-0.5" aria-label="Acercar">+</button><button class="btn" data-zoom="0.5" aria-label="Alejar">−</button></div>
+    <p class="m3-hint">Arrastrá para girar · tocá un foco para escucharlo</p></div>
+   <div id="m2wrap"><div class="chest-wrap"><div class="fig chest"><svg id="chestF" viewBox="0 0 400 340" role="img" aria-label="Tórax anterior con focos de auscultación"></svg></div><div><div class="fig back"><svg id="chestB" viewBox="0 0 400 340" role="img" aria-label="Espalda con foco interescapular"></svg></div><p class="note" style="text-align:center;margin:4px 0 0">Espalda</p></div></div>
+   </div><p class="note">Modelo esquemático del tórax de un niño (simplificación educativa). En lactantes el ápex suele estar en el 4.º EIC, algo por fuera de la línea medioclavicular.</p></div>
    <div><label class="ctl" style="margin-bottom:10px">Sonido <select id="mapSel"></select></label><div id="mapInfo" class="note"></div><div id="mapPl"></div></div>
   </div>
  </div></section>
@@ -258,6 +268,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--in
  <section class="view band" id="v-referencias"><div class="wrap" id="refRoot"></div></section>
 </main>
 <div class="dock" id="dock"><button class="btn dock-x" id="dockX" aria-label="Cerrar reproductor">Cerrar</button><div id="dockPl"></div></div>
+<script src="three.min.js"></script>
 <script>
 /* ===== Base de datos de focos y sonidos =====
    Fases del ciclo: 0 = S1, 1 = A2 (fin de sístole), 2 = S1 siguiente.
@@ -1038,6 +1049,162 @@ const Synth = (() => {
   return {render, timing, SR, mType, GR};
 })();
 
+/* ===== Mapa de auscultación 3D (three.js) =====
+   Tórax esquemático (simplificación educativa) con focos sobre la superficie, corazón visible y pulsante,
+   intensidad del soplo por foco e irradiación dibujada sobre la piel. */
+function makeMap3D(cv, o){
+  if (!window.THREE) return null;
+  let R;
+  try { R = new THREE.WebGLRenderer({canvas: cv, antialias: true, alpha: true}); } catch (e) { return null; }
+  const V = THREE.Vector3, K = 100, KZ = .62, CY = 170;
+  R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(32, 1, .1, 50);
+  S.add(new THREE.HemisphereLight(0xffffff, 0x8890a8, 1.6));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.3); dl.position.set(2, 3, 4); S.add(dl);
+  const dl2 = new THREE.DirectionalLight(0xffffff, .5); dl2.position.set(-3, 1, -3); S.add(dl2);
+  const root = new THREE.Group(); S.add(root);
+
+  // Perfil del torso (radio, y en unidades del esquema 2D)
+  const PR = [[150,340],[152,300],[158,220],[160,140],[150,90],[125,62],[70,46],[26,32],[24,-2]];
+  const rOf = y2 => { if (y2 >= 340) return 150; if (y2 <= -2) return 24; for (let i = 0; i < PR.length - 1; i++){ const [r1, a] = PR[i], [r2, b] = PR[i + 1]; if (y2 <= a && y2 >= b) return r1 + (r2 - r1) * (a - y2) / (a - b); } return 150; };
+  // punto de superficie por ángulo (0 = lado izq. del paciente, 90 = frente) y altura 2D
+  const polar = (phi, y2, off = 0) => { const r = rOf(y2) / K + off, a = phi * Math.PI / 180; return new V(r * Math.cos(a), (CY - y2) / K, KZ * r * Math.sin(a)); };
+  const toPolar = (x2, y2, back) => { const r = rOf(y2) / K, X = Math.max(-r * .97, Math.min(r * .97, (x2 - 200) / K)); const a = Math.acos(X / r) * 180 / Math.PI; return [back ? -a : a, y2]; };
+  const normalAt = p => new V(p.x, 0, p.z / (KZ * KZ)).normalize();
+
+  // Torso
+  const pts = [[0,340],[150,340],...PR.slice(1),[0,-6]].map(([r, y]) => new THREE.Vector2(r / K, (CY - y) / K));
+  const tg = new THREE.LatheGeometry(pts, 64); tg.scale(1, 1, KZ);
+  const skin = new THREE.MeshStandardMaterial({color: 0xe8cdb8, roughness: .7, transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide});
+  root.add(new THREE.Mesh(tg, skin));
+  const edge = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({color: 0x8a6f5d, wireframe: true, transparent: true, opacity: .025}));
+  root.add(edge);
+
+  const bone = new THREE.MeshStandardMaterial({color: 0xf4efe4, roughness: .5, transparent: true, opacity: .8});
+  const ribM = new THREE.MeshStandardMaterial({color: 0xf4efe4, roughness: .5, transparent: true, opacity: .45, depthWrite: false});
+  const tube = (ptsArr, rad, mat) => root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsArr), 48, rad, 8, false), mat));
+  // costillas
+  [118,152,186,220,254,288].forEach((y, i) => {
+    for (const side of [1, -1]){
+      const arr = []; for (let k = 0; k <= 20; k++){ const t = k / 20, phi = 90 - side * (8 + 150 * t); arr.push(polar(phi, y + 70 * t * t, -.03)); }
+      tube(arr, .013, ribM);
+    }
+  });
+  // esternón, clavículas, columna
+  tube([polar(90, 82, -.01), polar(90, 170, -.01), polar(90, 252, -.01)], .055, bone);
+  for (const side of [1, -1]){ const a = []; for (let k = 0; k <= 10; k++){ const t = k / 10; a.push(polar(90 - side * (6 + 52 * t), 80 - 8 * t, -.005)); } tube(a, .03, bone); }
+  tube([polar(-90, 40, -.04), polar(-90, 170, -.04), polar(-90, 320, -.04)], .04, bone);
+  // escápulas (contorno)
+  for (const side of [1, -1]){ const a = [[-90 + side * 22, 95], [-90 + side * 60, 92], [-90 + side * 52, 205], [-90 + side * 26, 175], [-90 + side * 22, 95]].map(([p, y]) => polar(p, y, .005)); tube(a, .012, new THREE.MeshBasicMaterial({color: 0xb79c88, transparent: true, opacity: .55})); }
+  // pezones
+  [[140, 205], [260, 205]].forEach(([x, y]) => { const [p, yy] = toPolar(x, y); const m = new THREE.Mesh(new THREE.SphereGeometry(.03, 12, 8), new THREE.MeshStandardMaterial({color: 0xb07a68})); m.position.copy(polar(p, yy, .005)); root.add(m); });
+
+  // Corazón esquemático
+  const heart = new THREE.Group(); heart.position.set(.14, (CY - 200) / K, .18); heart.scale.setScalar(.72); root.add(heart);
+  const mat = c => new THREE.MeshStandardMaterial({color: c, roughness: .45, metalness: .05});
+  const ell = (sx, sy, sz, c, x, y, z, rz = 0) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mat(c)); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.z = rz; heart.add(m); return m; };
+  const vent = new THREE.Group(); heart.add(vent);
+  const lv = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mat(0xc0392b)); lv.scale.set(.34, .5, .32); lv.position.set(.08, -.08, -.02); lv.rotation.z = .75; vent.add(lv);
+  const rv = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mat(0x5a6fd0)); rv.scale.set(.3, .4, .22); rv.position.set(-.08, -.04, .14); rv.rotation.z = .75; vent.add(rv);
+  ell(.2, .17, .18, 0xd8564a, .22, .32, -.12);   // AI
+  ell(.22, .2, .18, 0x7d8fe0, -.3, .26, .02);    // AD
+  const vessel = (p, c, r) => heart.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map(a => new V(...a))), 40, r, 12, false), mat(c)));
+  vessel([[-.02, .25, .02], [-.05, .55, .02], [.05, .78, -.08], [.25, .78, -.3], [.3, .5, -.42], [.3, .1, -.45]], 0xc0392b, .085); // aorta
+  vessel([[-.12, .28, .2], [-.04, .52, .2], [.15, .62, .1], [.32, .6, -.02]], 0x5a6fd0, .08);                                  // tronco pulmonar
+  vessel([[-.35, .4, .0], [-.36, .85, -.02]], 0x7d8fe0, .07);                                                                     // VCS
+
+  // Grupos dinámicos
+  const heatG = new THREE.Group(), radG = new THREE.Group(), fociG = new THREE.Group(); root.add(heatG, radG, fociG);
+  const FP = {}; // posición polar de cada foco
+  Object.keys(FOCI).forEach(f => {
+    if (f === 'do') FP[f] = [-90 + 22, 140];
+    else if (f === 'ax') FP[f] = [8, 200];
+    else FP[f] = toPolar(FOCI[f].x, FOCI[f].y);
+  });
+  const SHORT = {ao:'Aórtico', pu:'Pulmonar', erb:'Erb', tr:'Tricuspídeo', mi:'Mitral', ax:'Axila', ic:'Infraclav.', cu:'Supraclav.', do:'Interescapular'};
+  function label(text, color){
+    const c = document.createElement('canvas'), g = c.getContext('2d'), fs = 44;
+    g.font = `600 ${fs}px Inter, system-ui, sans-serif`; const w = Math.ceil(g.measureText(text).width) + 28;
+    c.width = w; c.height = fs + 22; g.font = `600 ${fs}px Inter, system-ui, sans-serif`;
+    g.fillStyle = 'rgba(255,255,255,.82)'; g.beginPath(); g.roundRect ? g.roundRect(0, 0, w, c.height, 14) : g.rect(0, 0, w, c.height); g.fill();
+    g.fillStyle = color; g.textBaseline = 'middle'; g.fillText(text, 14, c.height / 2 + 2);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: t, depthTest: false, transparent: true}));
+    sp.scale.set(.0019 * w, .0019 * c.height, 1); sp.renderOrder = 10; return sp;
+  }
+  const pick = [];
+  function buildFoci(active, acc){
+    fociG.clear(); pick.length = 0;
+    Object.keys(FP).forEach(f => {
+      const [ph, y] = FP[f], p = polar(ph, y, .012), on = f === active;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(on ? .065 : .05, 20, 14), new THREE.MeshStandardMaterial({color: on ? acc : 0x1a1d29, emissive: on ? acc : 0x000000, emissiveIntensity: on ? .35 : 0}));
+      m.position.copy(p); m.userData = {f, p, n: normalAt(p)}; fociG.add(m); pick.push(m);
+      const hit = new THREE.Mesh(new THREE.SphereGeometry(.13, 8, 6), new THREE.MeshBasicMaterial({visible: false})); hit.position.copy(p); hit.userData = {f, p, n: normalAt(p)}; fociG.add(hit); pick.push(hit);
+      const sp = label(SHORT[f], on ? '#1d2bd8' : '#14110f');
+      const n = normalAt(p), side = ph > 90 || ph < -90 ? -1 : 1;
+      sp.center.set(side > 0 ? -.08 : 1.08, .5);
+      sp.userData = {p, n: n.clone()}; sp.position.copy(p.clone().add(n.multiplyScalar(.06))); fociG.add(sp);
+    });
+  }
+  function disc(p, size, color, op){
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide}));
+    const n = normalAt(p); m.position.copy(p.clone().add(n.clone().multiplyScalar(.008))); m.lookAt(p.clone().add(n)); m.scale.setScalar(size); m.renderOrder = 2; m.userData = {p, n}; return m;
+  }
+  const TGT = {cuello: [[[95, 34]], [[85, 34]]], carotida_der: [[[100, 30]]], axila_izq: [[[8, 196]]], axila_der: [[[172, 196]]], espalda: [[[-68, 150]]]};
+  function arrow(from, to, color){
+    let [p1, y1] = from, [p2, y2] = to; let d = p2 - p1; if (d > 180) d -= 360; if (d < -180) d += 360;
+    const arr = []; for (let k = 0; k <= 30; k++){ const t = k / 30; arr.push(polar(p1 + d * t, y1 + (y2 - y1) * t, .03 + .05 * Math.sin(Math.PI * t))); }
+    const curve = new THREE.CatmullRomCurve3(arr), m = new THREE.MeshBasicMaterial({color, transparent: true, opacity: .9});
+    radG.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, .011, 8, false), m));
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(.038, .1, 16), m), end = curve.getPoint(1), tan = curve.getTangent(1);
+    cone.position.copy(end); cone.quaternion.setFromUnitVectors(new V(0, 1, 0), tan); radG.add(cone);
+  }
+
+  let yaw = 0, pitch = .06, dist = 7.4, tYaw = 0, tDist = 7.4, need = true, visible = true;
+  const center = new V(0, .1, 0);
+  function resize(){ const w = cv.parentElement.clientWidth, h = cv.parentElement.clientHeight; if (!w || !h) return; R.setSize(w, h, false); C.aspect = w / h; C.updateProjectionMatrix(); need = true; }
+  new ResizeObserver(resize).observe(cv.parentElement);
+  let down = null, moved = 0;
+  cv.addEventListener('pointerdown', e => { down = {x: e.clientX, y: e.clientY}; moved = 0; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; moved += Math.abs(dx) + Math.abs(dy); down = {x: e.clientX, y: e.clientY}; tYaw = yaw = yaw - dx * .01; pitch = Math.max(-.5, Math.min(.7, pitch + dy * .006)); need = true; });
+  cv.addEventListener('pointerup', e => {
+    const was = down; down = null; if (!was || moved > 8) return;
+    const r = cv.getBoundingClientRect(), m = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    const rc = new THREE.Raycaster(); rc.setFromCamera(m, C);
+    const hit = rc.intersectObjects(pick.filter(m => !m.userData.off && m.visible !== false), false)[0]; if (hit && o.onPick) o.onPick(hit.object.userData.f);
+  });
+  cv.addEventListener('wheel', e => { e.preventDefault(); tDist = Math.max(4, Math.min(11, tDist + e.deltaY * .003)); need = true; }, {passive: false});
+  function view(a){ let d = a - (yaw % (2 * Math.PI)); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; tYaw = yaw + d; need = true; }
+  function zoom(dz){ tDist = Math.max(4, Math.min(11, tDist + dz)); need = true; }
+  function update(snd, active, w, color, acc){
+    buildFoci(active, acc);
+    heatG.clear(); radG.clear();
+    const mx = Math.max(0, ...Object.values(w));
+    if (mx) Object.keys(FP).forEach(f => { const v = w[f] / mx; if (v > .02){ const [ph, y] = FP[f]; heatG.add(disc(polar(ph, y, .004), .07 + .2 * v, color, .14 + .4 * v)); } });
+    const src = snd.foco === 'do' ? FP.do : FP[snd.foco] || FP.pu;
+    (snd.rad || []).forEach(t => (TGT[t] || []).forEach(tt => arrow(src, tt[0], acc)));
+    need = true;
+  }
+  function frame(){
+    requestAnimationFrame(frame);
+    if (!visible || !cv.parentElement.offsetParent) return;
+    const beat = o.phase ? o.phase() : null;
+    const anim = Math.abs(tYaw - yaw) > .002 || Math.abs(tDist - dist) > .002;
+    if (!need && !anim && !beat) return;
+    yaw += (tYaw - yaw) * .15; dist += (tDist - dist) * .15;
+    C.position.set(center.x + dist * Math.sin(yaw) * Math.cos(pitch), center.y + dist * Math.sin(pitch), center.z + dist * Math.cos(yaw) * Math.cos(pitch)); C.lookAt(center);
+    // latido: contracción ventricular en sístole
+    let s = 1; if (beat){ const {t, Ts} = beat; s = t < Ts ? 1 - .07 * Math.sin(Math.PI * t / Ts) : 1; }
+    vent.scale.setScalar(s);
+    // ocultar focos y rótulos de la cara no visible
+    heatG.children.forEach(ch => { const u = ch.userData; ch.visible = u.n.dot(C.position.clone().sub(u.p).normalize()) > -.1; });
+    fociG.children.forEach(ch => { const u = ch.userData; if (!u || !u.n) return; const toCam = C.position.clone().sub(u.p).normalize(); const vis = u.n.dot(toCam) > .08; if (ch.isSprite || ch.material.visible !== false) ch.visible = vis; if (u.f && ch.geometry && ch.geometry.parameters.radius > .1) ch.userData.off = !vis; });
+    R.render(S, C); need = false;
+  }
+  resize(); requestAnimationFrame(frame);
+  return {update, view, zoom, redraw(){ need = true; resize(); }};
+}
+
 {
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1384,10 +1551,27 @@ function mapUpdate(pl){
       : rad.flatMap(t => (RADP[t] || []).map(([x, y]) => `<path d="M${from[0]},${from[1]} Q${(from[0] + x) / 2 + (x > from[0] ? 10 : -10)},${(from[1] + y) / 2} ${x},${y}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-dasharray="5 4" marker-end="url(#arf)"/>`)).join('');
   });
   const tip = mx ? `Máximo en <b>${FOCI[FOCUS_ORDER.reduce((a, b) => w[b] > w[a] ? b : a)].n}</b>. Irradiación: ${esc(s.car.irr)}.` : 'Sin soplo: compará cómo cambian S1 (más intenso en ápex y BEI) y S2 (más intenso en la base; P2 casi solo en foco pulmonar).';
+  if (m3){ const P = pal(); m3.update(s, F, w, P[ty] || P.ink, P.acc); }
   $('#mapInfo').innerHTML = `<p>${tip} Foco actual: <b>${FOCI[F].n}</b> — ${FOCI[F].d}.</p>`;
+}
+let m3 = null;
+function setMapMode(v){
+  if (!m3) v = '2d';
+  $('#m3wrap').hidden = v !== '3d'; $('#m2wrap').hidden = v === '3d';
+  $$('#mapMode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === '3d' && m3) m3.redraw();
+  try { localStorage.setItem('cardioausculta.map', v); } catch (e) {}
 }
 function initMap(){
   $('#chestF').innerHTML = chestSVG(false); $('#chestB').innerHTML = chestSVG(true);
+  $('#m3wrap').hidden = false;
+  try { m3 = makeMap3D($('#map3d'), {onPick: f => { mapPl.setFocus(f); if (!mapPl.playing) mapPl.start(); }, phase: () => mapPl && mapPl.playing ? {t: mapPl.pos() % mapPl.r.RR, Ts: mapPl.r.Ts} : null}); } catch (e) { m3 = null; }
+  if (!m3) $('#mapMode').hidden = true;
+  let mode = '3d'; try { mode = localStorage.getItem('cardioausculta.map') || '3d'; } catch (e) {}
+  setMapMode(mode);
+  $$('#mapMode button').forEach(b => b.onclick = () => setMapMode(b.dataset.v));
+  $$('#m3wrap [data-view]').forEach(b => b.onclick = () => m3.view(+b.dataset.view));
+  $$('#m3wrap [data-zoom]').forEach(b => b.onclick = () => m3.zoom(+b.dataset.zoom));
   $('#mapSel').innerHTML = optionsHTML(); $('#mapSel').value = 'ep_leve';
   mapPl = new Player($('#mapPl'), {sound:'ep_leve', onFocus: () => mapUpdate(), onRender: p => mapUpdate(p)});
   $('#mapSel').onchange = e => mapPl.load(e.target.value, true);
