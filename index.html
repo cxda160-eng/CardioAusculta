@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardioAusculta Pediátrica</title>
+<meta name="theme-color" content="#1d2bd8">
+<meta name="description" content="Simulador educativo de soplos cardíacos neonatales y pediátricos">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CardioAusculta">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clínico, preciso, sereno — un libro de semiología que suena.
+   IDEA: papel de fonocardiograma: cuadrícula fina, trazo negro, soplos coloreados por momento del ciclo.
+   PICTURE: el simulador abierto en uso: ciclo ampliado + trazo continuo + mapa del tórax.
+   COLOUR and TYPE: blanco clínico, tinta casi negra, ultramar para la interfaz; rojo sistólico, verde azulado diastólico, violeta continuo. Spectral + Inter.
+   LAYOUT: barra de módulos, herramienta arriba, contenido en columna de lectura con figuras anchas. */
+:root{
+ --bg:#ffffff;--bg2:#f3f5f9;--bg3:#e8ecf3;
+ --ink:#14110f;--mut:#5b6070;--line:#d9dee8;
+ --acc:#1d2bd8;--acc2:#e9ebff;
+ --sist:#d1343f;--diast:#0f7f8c;--cont:#7a4fc4;
+ --ok:#2b8a3e;--bad:#c92a2a;--warn:#b26b00;
+ --grid:#eef1f6;--grid2:#dde2ec;
+ --ser:'Spectral',Georgia,serif;--san:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+@supports (color:light-dark(#000,#fff)){:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0e1017);--bg2:light-dark(#f3f5f9,#171a24);--bg3:light-dark(#e8ecf3,#222636);
+ --ink:light-dark(#14110f,#eceef4);--mut:light-dark(#5b6070,#a3a9ba);--line:light-dark(#d9dee8,#2c3142);
+ --acc:light-dark(#1d2bd8,#8d97ff);--acc2:light-dark(#e9ebff,#20254a);
+ --sist:light-dark(#d1343f,#ff6b74);--diast:light-dark(#0f7f8c,#4fd0dc);--cont:light-dark(#7a4fc4,#b597ff);
+ --ok:light-dark(#2b8a3e,#62d07a);--bad:light-dark(#c92a2a,#ff7b7b);--warn:light-dark(#b26b00,#f2b44c);
+ --grid:light-dark(#eef1f6,#1b1f2b);--grid2:light-dark(#dde2ec,#262b3b);
+ --ser:'Spectral',Georgia,serif;--san:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--san);overflow-x:clip;padding-bottom:var(--dockh,0px)}
+h1,h2,h3{font-family:var(--ser);font-weight:600;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:clamp(24px,3vw,32px);margin-top:1.2em}h3{font-size:21px;margin-top:1.1em}
+h4{font-size:16px;margin:1em 0 .3em}
+p{margin:.5em 0 .9em;max-width:72ch}ul,ol{max-width:72ch;padding-left:1.2em}li{margin:.25em 0}
+a{color:var(--acc)}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.top{background:var(--bg);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:14px max(4vw,16px) 6px;max-width:1240px;margin:0 auto}
+.brand h1{font-size:clamp(22px,2.6vw,30px);margin:0;letter-spacing:.01em}
+.brand h1 b{color:var(--sist);font-weight:600}
+.brand span{color:var(--mut);font-size:14px}
+nav.scroll{display:flex;gap:2px;overflow-x:auto;padding:0 max(4vw,16px);max-width:1240px;margin:0 auto;scrollbar-width:none}
+nav.scroll a{flex:none;padding:10px 12px 12px;color:var(--mut);text-decoration:none;font-size:15px;border-bottom:3px solid transparent;min-height:44px;display:flex;align-items:center}
+nav.scroll a.on{color:var(--ink);border-color:var(--acc);font-weight:600}
+nav.scroll a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.view{display:none}.view.on{display:block}
+.lead{font-size:18px;color:var(--mut);max-width:70ch}
+.fig{position:relative}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* botones */
+button,select,input{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+.btn:hover{background:var(--bg2)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+:root[data-theme=dark] .btn.pri{color:#0e1017}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.pri{color:#0e1017}}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn[disabled]{opacity:.45;cursor:default}
+select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px;max-width:100%}
+input[type=range]{accent-color:var(--acc);width:120px;height:28px}
+input[type=search],input[type=text]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+.listen{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px 6px 10px;margin:3px 4px 3px 0;border-radius:999px;border:1px solid var(--line);background:var(--bg2);cursor:pointer;font-size:14px;text-align:left}
+.listen i{width:0;height:0;border-left:9px solid var(--acc);border-top:6px solid transparent;border-bottom:6px solid transparent}
+.listen:hover{border-color:var(--acc)}
+/* etiquetas */
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;margin-right:4px;vertical-align:1px;white-space:nowrap}
+.tag.ev{background:light-dark(#e6f4ea,#173222);color:var(--ok)}
+.tag.fi{background:var(--acc2);color:var(--acc)}
+.tag.si{background:light-dark(#fff3dc,#3a2d12);color:var(--warn)}
+.tag.co{background:light-dark(#fde8e8,#3a1717);color:var(--bad)}
+.badge{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--bg3);color:var(--mut);white-space:nowrap}
+.badge.inocente{background:light-dark(#e6f4ea,#173222);color:var(--ok)}
+.badge.patologico{background:light-dark(#fde8e8,#3a1717);color:var(--bad)}
+.badge.normal{background:var(--acc2);color:var(--acc)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.d-sist{background:var(--sist)}.d-diast{background:var(--diast)}.d-cont{background:var(--cont)}.d-ruidos{background:var(--ink)}
+.c-sist{color:var(--sist)}.c-diast{color:var(--diast)}.c-cont{color:var(--cont)}.c-ino{color:var(--ok)}.c-pat{color:var(--bad)}
+.note{color:var(--mut);font-size:14px}
+/* reproductor */
+.pl{border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:14px;display:grid;gap:10px}
+.pl-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pl-name{font-family:var(--ser);font-size:21px;font-weight:600}
+.pl-resp{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pl-resp i{display:inline-block;width:46px;height:6px;border-radius:3px;background:var(--bg3);overflow:hidden;position:relative}
+.pl-resp i b{position:absolute;inset:0 auto 0 0;background:var(--diast);width:0}
+.pl-zoom{height:200px;border-radius:10px;overflow:hidden;background:var(--bg)}
+.pl-trace{height:96px;border-radius:10px;overflow:hidden;background:var(--bg)}
+.pl.compact .pl-trace{height:72px}
+.pl-ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.ctl{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.ctl output{color:var(--ink);font-weight:600;min-width:3.2em;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-height:42px;padding:0 12px;border:0;background:var(--bg);cursor:pointer;font-size:14px}
+.seg button.on{background:var(--acc);color:#fff}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.play{min-width:132px}
+.synth-note{font-size:13px;color:var(--mut);margin:0}
+/* simulador */
+.sim-grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+.lib{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg2);max-height:calc(100vh - 140px);overflow:auto;position:sticky;top:110px}
+.lib h4{font-size:13px;color:var(--mut);margin:14px 4px 4px;font-weight:600}
+.lib button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;min-height:40px;padding:6px 8px;border-radius:8px;border:0;background:none;cursor:pointer;font-size:14.5px}
+.lib button:hover{background:var(--bg3)}.lib button.on{background:var(--acc2);color:var(--acc);font-weight:600}
+.ficha{margin-top:16px}
+table{border-collapse:collapse;width:100%;margin:.6em 0 1em;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13.5px;color:var(--mut);font-weight:600}
+.kv td:first-child{color:var(--mut);width:34%;font-size:14px}
+.cmp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--mut)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+/* mapa */
+.map-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+.chest-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.55fr);gap:10px;align-items:end}
+.chest{aspect-ratio:400/340}.back{aspect-ratio:400/340}
+.chest svg text,.back svg text{font:600 12px var(--san);fill:var(--ink)}
+.fo{cursor:pointer}.fo circle.hit{fill:transparent}.fo .pt{fill:var(--bg);stroke:var(--ink);stroke-width:2}
+.fo.on .pt{fill:var(--acc);stroke:var(--acc)}
+.fo:focus{outline:none}.fo:focus-visible .pt{stroke:var(--acc);stroke-width:4}
+/* contenido */
+.cols{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start}
+.toc{position:sticky;top:110px;font-size:14.5px;display:grid;gap:2px}
+.toc a{color:var(--mut);text-decoration:none;padding:6px 8px;border-radius:6px}
+.toc a:hover{background:var(--bg2);color:var(--ink)}
+.sec{border-top:1px solid var(--line);padding-top:8px;margin-top:22px}
+.sec:first-child{border-top:0;margin-top:0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--bg)}
+.card h3{margin-top:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+details.refs{margin:24px 0;border-top:1px solid var(--line);padding-top:10px;font-size:14px;color:var(--mut)}
+details.refs summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:36px}
+.wig{height:260px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.neo-press{height:230px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.state{font-weight:600;font-size:17px;margin:8px 0}
+/* casos y examen */
+.qbox{border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;background:var(--bg)}
+.qbox h4{margin-top:0;font-size:17px}
+.opts{display:grid;gap:8px;margin:10px 0}
+.opt{min-height:48px;text-align:left;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:15.5px;line-height:1.35}
+.opt:hover:not([disabled]){border-color:var(--acc)}
+.opt.ok{border-color:var(--ok);background:light-dark(#e6f4ea,#173222)}
+.opt.no{border-color:var(--bad);background:light-dark(#fde8e8,#3a1717)}
+.opt[disabled]{cursor:default}
+.exp{border-left:4px solid var(--acc);padding:6px 12px;background:var(--bg2);border-radius:0 8px 8px 0;font-size:15px}
+.exp.ok{border-color:var(--ok)}.exp.no{border-color:var(--bad)}
+.bar{height:8px;background:var(--bg3);border-radius:4px;overflow:hidden}.bar b{display:block;height:100%;background:var(--acc)}
+.lvl{display:grid;gap:6px;text-align:left;cursor:pointer;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--bg);min-height:120px}
+.lvl:hover{border-color:var(--acc)}
+.lvl strong{font-family:var(--ser);font-size:20px}
+.big{font-family:var(--ser);font-size:clamp(40px,7vw,64px);font-weight:600;line-height:1}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.vitals{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 16px;margin:10px 0 16px}
+.vitals div{border-bottom:1px solid var(--line);padding:6px 0}
+.vitals dt{font-size:13px;color:var(--mut)}.vitals dd{margin:0;font-weight:500}
+/* dock */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 24px light-dark(rgba(20,17,15,.08),rgba(0,0,0,.4));display:none;padding:8px max(4vw,12px) calc(8px + env(safe-area-inset-bottom))}
+.dock.on{display:block}
+.dock .pl{border:0;padding:0;max-width:1240px;margin:0 auto}
+.dock-x{position:absolute;right:max(4vw,12px);top:8px}
+.confirm{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (max-width:900px){.sim-grid,.map-grid,.cols{grid-template-columns:minmax(0,1fr)}.lib{position:static;max-height:300px}.toc{position:static;display:flex;flex-wrap:wrap}.grid3{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.grid2,.cmp-grid,.chest-wrap{grid-template-columns:minmax(0,1fr)}.pl-zoom{height:170px}body{font-size:15.5px}
+ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:12.5px}.stack td:empty{display:none}
+ .dock .pl-ctl .ctl:not(.keep){display:none}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+[hidden]{display:none!important}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+.dock .pl-top{padding-right:110px}
+.back svg text{font-size:24px}
+@media (max-width:900px){header.top{position:static}.sim-grid>.lib{order:2}}
+
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=t&&t.rows[0]&&t.rows[0].cells[i]?t.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+ <div class="brand"><h1>Cardio<b>Ausculta</b> Pediátrica</h1><span>Simulador de soplos cardíacos neonatales y pediátricos</span></div>
+ <nav class="scroll" id="nav">
+  <a href="#simulador">Simulador</a><a href="#fundamentos">1 · Fundamentos</a><a href="#inocentes">2 · Soplos inocentes</a><a href="#cardiopatias">3 · Cardiopatías</a><a href="#mapa">Mapa de focos</a><a href="#neonatal">Neonatología</a><a href="#casos">Casos clínicos</a><a href="#examen">Modo examen</a><a href="#progreso">Progreso</a><a href="#referencias">Referencias</a>
+ </nav>
+</header>
+<main>
+ <section class="view band" id="v-simulador"><div class="wrap">
+  <div class="sim-grid">
+   <aside class="lib" aria-label="Biblioteca de sonidos"><input type="search" id="libq" placeholder="Buscar sonido o cardiopatía" aria-label="Buscar"><div id="liblist"></div></aside>
+   <div>
+    <div id="simPlayer"></div>
+    <div class="legend" style="margin-top:10px"><span><i class="dot d-ruidos"></i>Ruidos (S1, S2, clicks, S3, S4)</span><span><i class="dot d-sist"></i>Soplo sistólico</span><span><i class="dot d-diast"></i>Soplo diastólico</span><span><i class="dot d-cont"></i>Soplo continuo</span><span>Banda sombreada: sístole · franja superior azul: inspiración</span></div>
+    <div class="ficha" id="simFicha"></div>
+   </div>
+  </div>
+  <h2>Comparar dos sonidos</h2>
+  <p class="note">Elegí dos sonidos y alternalos: escuchar en secuencia es la forma más eficaz de fijar diferencias (p. ej., Still vs CIV pequeña, flujo pulmonar vs CIA, PCA vs zumbido venoso).</p>
+  <div class="filters"><button class="btn pri" id="abAuto">Alternar A/B automáticamente</button><select id="abPreset" aria-label="Comparaciones sugeridas"><option value="">Comparaciones sugeridas…</option><option value="still|civ_peq">Still vs CIV pequeña</option><option value="flujo_pulmonar|cia_os">Flujo pulmonar vs CIA</option><option value="zumbido_venoso|pca_peq">Zumbido venoso vs PCA</option><option value="civ_peq|civ_grande">CIV pequeña vs grande</option><option value="ep_leve|ea_valv">Estenosis pulmonar vs aórtica</option><option value="tof|tof_crisis">Fallot basal vs crisis</option><option value="normal_nino|cia_os">S2 fisiológico vs fijo</option><option value="s3_fisio|s4">S3 vs S4</option></select></div>
+  <div class="cmp-grid"><div><select id="cmpA" aria-label="Sonido A"></select><div id="plA" style="margin-top:8px"></div></div><div><select id="cmpB" aria-label="Sonido B"></select><div id="plB" style="margin-top:8px"></div></div></div>
+ </div></section>
+
+ <section class="view band" id="v-fundamentos"><div class="wrap"><h2 style="margin-top:0">Módulo 1 · Fundamentos de la auscultación</h2>
+  <p class="lead">Ciclo cardíaco, ruidos y semiología de los soplos. Primero, el ciclo en movimiento: presiones, eventos valvulares y fonocardiograma sincronizados con el sonido.</p>
+  <div class="grid2" style="align-items:start"><div><div class="fig wig"><canvas id="wigC"></canvas></div><p class="note">Curvas de presión esquemáticas (simplificación educativa, valores aproximados de un escolar). CM cierre mitral · AA apertura aórtica · CA cierre aórtico · AM apertura mitral.</p></div><div id="wigP"></div></div>
+  <div class="cols" style="margin-top:24px"><nav class="toc" id="fundToc"></nav><div id="fundBody"></div></div>
+ </div></section>
+
+ <section class="view band" id="v-inocentes"><div class="wrap"><h2 style="margin-top:0">Módulo 2 · Soplos inocentes</h2>
+  <p class="lead">Soplos sin alteración estructural, frecuentes en la infancia. Reconocerlos con seguridad evita estudios innecesarios; reconocer sus límites evita errores.</p>
+  <div class="cards" id="inoCards"></div>
+  <h2>Inocente vs patológico</h2>
+  <div class="grid2" style="align-items:start"><div id="inoVs"></div><div><div class="card"><h3>Escuchá y decidí</h3><p class="note">Un sonido al azar entre inocentes y patológicos de presentación similar. ¿Es inocente?</p><div id="inoQuiz"></div></div></div></div>
+  <div id="inoRefs"></div>
+ </div></section>
+
+ <section class="view band" id="v-cardiopatias"><div class="wrap"><h2 style="margin-top:0">Módulo 3 · Soplos en cardiopatías congénitas</h2>
+  <p class="lead">Organizado por lesión y mecanismo hemodinámico. Cada sección enlaza sus sonidos: tocá un botón para escucharlo en el reproductor inferior.</p>
+  <div class="cols"><nav class="toc" id="lesToc"></nav><div id="lesBody"></div></div>
+ </div></section>
+
+ <section class="view band" id="v-mapa"><div class="wrap"><h2 style="margin-top:0">Mapa interactivo de auscultación</h2>
+  <p class="lead">Elegí un sonido y tocá cada foco: el audio cambia según la localización. Los círculos muestran dónde es más intenso el soplo y las flechas, su irradiación característica.</p>
+  <div class="map-grid">
+   <div><div class="chest-wrap"><div class="fig chest"><svg id="chestF" viewBox="0 0 400 340" role="img" aria-label="Tórax anterior con focos de auscultación"></svg></div><div><div class="fig back"><svg id="chestB" viewBox="0 0 400 340" role="img" aria-label="Espalda con foco interescapular"></svg></div><p class="note" style="text-align:center;margin:4px 0 0">Espalda</p></div></div>
+   <p class="note">Esquema del tórax de un niño. En lactantes el ápex suele estar en el 4.º EIC, algo por fuera de la línea medioclavicular.</p></div>
+   <div><label class="ctl" style="margin-bottom:10px">Sonido <select id="mapSel"></select></label><div id="mapInfo" class="note"></div><div id="mapPl"></div></div>
+  </div>
+ </div></section>
+
+ <section class="view band" id="v-neonatal"><div class="wrap"><h2 style="margin-top:0">Neonatología · Auscultación en la transición</h2>
+  <p class="lead">El mismo ductus suena distinto según la resistencia vascular pulmonar. Mové el control y escuchá cómo el gradiente aorta–pulmonar crea (o borra) el soplo.</p>
+  <div class="grid2" style="align-items:start">
+   <div><div class="fig neo-press"><canvas id="neoC"></canvas></div>
+    <div class="pl-ctl" style="margin-top:10px"><label class="ctl">RVP / RVS <input type="range" id="neoR" min="0.2" max="1.2" step="0.05" value="0.9"><output id="neoRo"></output></label><label class="ctl">Ductus <select id="neoD"><option value="peq">Pequeño (restrictivo)</option><option value="gra">Grande (no restrictivo)</option></select></label></div>
+    <p class="state" id="neoState"></p><p class="note" id="neoTxt"></p>
+    <p class="note"><span class="tag si">Simplificación educativa</span> Presiones normalizadas: la presión pulmonar se modela como fracción de la aórtica según el cociente RVP/RVS. La intensidad del soplo sigue al gradiente instantáneo; con gradiente bajo el flujo es silente.</p></div>
+   <div id="neoPl"></div>
+  </div>
+  <div class="cols" style="margin-top:24px"><nav class="toc" id="neoToc"></nav><div id="neoBody"></div></div>
+ </div></section>
+
+ <section class="view band" id="v-casos"><div class="wrap" id="casosRoot"></div></section>
+ <section class="view band" id="v-examen"><div class="wrap" id="examRoot"></div></section>
+ <section class="view band" id="v-progreso"><div class="wrap" id="progRoot"></div></section>
+ <section class="view band" id="v-referencias"><div class="wrap" id="refRoot"></div></section>
+</main>
+<div class="dock" id="dock"><button class="btn dock-x" id="dockX" aria-label="Cerrar reproductor">Cerrar</button><div id="dockPl"></div></div>
+<script>
+/* ===== Base de datos de focos y sonidos =====
+   Fases del ciclo: 0 = S1, 1 = A2 (fin de sístole), 2 = S1 siguiente.
+   Todos los sonidos son SINTÉTICOS (modelo educativo), no grabaciones. */
+const FOCI = {
+  ao:  {n:'Aórtico', d:'2.º espacio intercostal derecho, borde esternal', x:172, y:122},
+  pu:  {n:'Pulmonar', d:'2.º espacio intercostal izquierdo, borde esternal', x:228, y:122},
+  erb: {n:'Erb', d:'3.er espacio intercostal izquierdo, borde esternal', x:230, y:158},
+  tr:  {n:'Tricuspídeo', d:'Borde esternal izquierdo inferior (4.º–5.º EIC)', x:222, y:206},
+  mi:  {n:'Mitral (ápex)', d:'Ápex: 4.º–5.º EIC, línea medioclavicular izquierda (más lateral en lactantes)', x:278, y:222},
+  ax:  {n:'Axila izquierda', d:'Línea axilar media izquierda', x:335, y:200},
+  ic:  {n:'Infraclavicular izq.', d:'Región infraclavicular izquierda', x:258, y:92},
+  cu:  {n:'Supraclavicular / cuello', d:'Fosa supraclavicular derecha y región carotídea', x:150, y:62},
+  do:  {n:'Dorsal interescapular', d:'Región interescapular izquierda (espalda)', x:0, y:0}
+};
+const FOCUS_ORDER = ['ao','pu','erb','tr','mi','ax','ic','cu','do'];
+const W = o => Object.assign({ao:0,pu:0,erb:0,tr:0,mi:0,ax:0,ic:0,cu:0,do:0}, o);
+
+const TIPO = {
+  ruidos: 'Ruidos / sin soplo', sist: 'Sistólico', diast: 'Diastólico', cont: 'Continuo'
+};
+
+/* Campos: id, n, cat (normal|inocente|patologico), les (id de lesión), tipo, hr, foco, rad,
+   s1 (amplitud), s2 {mode: fisio|fijo|amplio|estrecho|unico, a2, p2}, click {k:'ao'|'pu', t (s), a, rv}, s3, s4,
+   m: [{shape, from, to, pk, f, q, grade, tex, foci, insp, sup, sent, man, dacc}], car (descripción) */
+const SOUNDS = [
+/* ---------- Ruidos normales y agregados ---------- */
+{id:'normal_nino', n:'Normal — niño', cat:'normal', tipo:'ruidos', hr:90, foco:'pu',
+ s2:{mode:'fisio'}, m:[],
+ car:{momento:'Sin soplo', foco:'S1 más intenso en ápex y BEI; S2 más intenso en la base', irr:'—', int:'—', tono:'—', forma:'—',
+ s2:'Desdoblamiento fisiológico: se abre en inspiración y se cierra en espiración (mejor en foco pulmonar)', extra:'Comparar el desdoblamiento en foco pulmonar vs mitral.'}},
+{id:'normal_rn', n:'Normal — recién nacido', cat:'normal', tipo:'ruidos', hr:140, foco:'pu',
+ s2:{mode:'fisio'}, m:[],
+ car:{momento:'Sin soplo', foco:'—', irr:'—', int:'—', tono:'—', forma:'—',
+ s2:'Desdoblamiento presente pero estrecho y difícil de percibir con FC alta', extra:'Con FC de 140–160 lpm la sístole y la diástole tienen duración más parecida: identificar S1 palpando el pulso o el choque de punta ayuda.'}},
+{id:'s3_fisio', n:'Tercer ruido (S3)', cat:'normal', tipo:'ruidos', hr:90, foco:'mi',
+ s2:{mode:'fisio'}, s3:.55, m:[],
+ car:{momento:'Protodiastólico (llenado rápido), 0,12–0,16 s tras S2', foco:'Ápex y BEI, mejor con campana y en decúbito lateral izquierdo', irr:'—', int:'Suave', tono:'Grave', forma:'Ruido breve',
+ s2:'Normal', extra:'Puede ser normal en niños y adolescentes; en contexto de insuficiencia cardíaca o sobrecarga de volumen es patológico (galope).'}},
+{id:'s4', n:'Cuarto ruido (S4)', cat:'patologico', les:'fund', tipo:'ruidos', hr:100, foco:'mi',
+ s2:{mode:'fisio'}, s4:.55, m:[],
+ car:{momento:'Telediastólico (presistólico), coincide con la contracción auricular', foco:'Ápex', irr:'—', int:'Suave', tono:'Grave', forma:'Ruido breve',
+ s2:'Normal', extra:'En pediatría se considera patológico: indica disminución de la distensibilidad ventricular (hipertrofia, miocardiopatía). No existe con fibrilación auricular.'}},
+{id:'htp', n:'Hipertensión pulmonar (P2 aumentado)', cat:'patologico', les:'htp', tipo:'ruidos', hr:100, foco:'pu',
+ s2:{mode:'estrecho', p2:2.2}, click:{k:'pu', t:.06, a:.35},
+ m:[{shape:'decresc', from:1.02, to:1.5, f:420, q:1.2, grade:1, tex:'soplante', foci:W({pu:1,erb:.9,ic:.5,tr:.4})},
+    {shape:'plateau', from:0, to:1, f:380, grade:1, tex:'soplante', foci:W({tr:1,erb:.5,mi:.3}), insp:1.5}],
+ car:{momento:'S2 con P2 intenso; posible soplo protodiastólico de insuficiencia pulmonar (Graham Steell) y holosistólico de insuficiencia tricuspídea', foco:'Foco pulmonar; P2 audible incluso en ápex', irr:'—', int:'Soplos suaves (I/VI)', tono:'Agudo', forma:'—',
+ s2:'Desdoblamiento estrecho con P2 fuerte', extra:'Un P2 audible en el ápex sugiere hipertensión pulmonar.'}},
+
+/* ---------- Soplos inocentes ---------- */
+{id:'still', n:'Soplo de Still', cat:'inocente', tipo:'sist', hr:95, foco:'tr', rad:[],
+ s2:{mode:'fisio'},
+ m:[{shape:'diamond', from:.1, to:.62, pk:.3, f:110, grade:2, tex:'musical', foci:W({tr:1,mi:.85,erb:.8,ax:.3,pu:.3,ao:.2,do:.05}), sup:1, sent:.55}],
+ car:{momento:'Proto-mesosistólico', foco:'Entre BEI inferior y ápex', irr:'Escasa o nula', int:'I–III/VI', tono:'Grave-medio', forma:'Vibratorio, musical ("cuerda que vibra")',
+ s2:'Normal', extra:'Más intenso en decúbito supino; disminuye al sentarse o pararse.'}},
+{id:'flujo_pulmonar', n:'Soplo de flujo pulmonar', cat:'inocente', tipo:'sist', hr:85, foco:'pu',
+ s2:{mode:'fisio'},
+ m:[{shape:'diamond', from:.1, to:.7, pk:.35, f:320, grade:2, tex:'soplante', foci:W({pu:1,erb:.7,ic:.5,ao:.3,tr:.2}), sup:1, sent:.7}],
+ car:{momento:'Proto-mesosistólico, eyectivo', foco:'Foco pulmonar (BESI alto)', irr:'Escasa', int:'I–II/VI (raro III)', tono:'Medio, soplante', forma:'Crescendo-decrescendo',
+ s2:'Desdoblamiento fisiológico normal (clave frente a CIA)', extra:'Aumenta con fiebre, ejercicio, anemia o en supino.'}},
+{id:'pps_rn', n:'Soplo de ramas pulmonares del lactante', cat:'inocente', tipo:'sist', hr:145, foco:'pu', rad:['axila_izq','axila_der','espalda'],
+ s2:{mode:'fisio'},
+ m:[{shape:'diamond', from:.1, to:.78, pk:.38, f:380, grade:2, tex:'soplante', foci:W({ax:1,do:.95,pu:.8,ic:.6,erb:.5,cu:.2})}],
+ car:{momento:'Mesosistólico, eyectivo', foco:'BESI alto', irr:'Ambas axilas y espalda (a menudo más fuerte allí que en el tórax anterior)', int:'I–II/VI', tono:'Medio-agudo, suave', forma:'Crescendo-decrescendo',
+ s2:'Normal', extra:'Frecuente en prematuros y en recién nacidos de bajo peso; suele desaparecer en los primeros meses.'}},
+{id:'zumbido_venoso', n:'Zumbido venoso cervical', cat:'inocente', tipo:'cont', hr:85, foco:'cu', pos:'sentado',
+ s2:{mode:'fisio'},
+ m:[{shape:'hum', from:0, to:2, f:230, q:.8, grade:2, tex:'soplante', dacc:1.7, foci:W({cu:1,ic:.45,ao:.35,pu:.15}), sup:0, sent:1, man:{yugular:0}}],
+ car:{momento:'Continuo, con refuerzo diastólico', foco:'Supraclavicular / infraclavicular derecho (a veces izquierdo)', irr:'—', int:'I–III/VI', tono:'Grave-medio, "zumbido"', forma:'Continuo',
+ s2:'Normal', extra:'Se escucha sentado; desaparece en decúbito supino, al comprimir la yugular o al rotar la cabeza.'}},
+{id:'supraclavicular', n:'Soplo arterial supraclavicular', cat:'inocente', tipo:'sist', hr:85, foco:'cu', rad:['cuello'],
+ s2:{mode:'fisio'},
+ m:[{shape:'diamond', from:.07, to:.5, pk:.2, f:300, grade:2, tex:'soplante', foci:W({cu:1,ao:.3,ic:.3,pu:.15}), man:{hiperext:.3}}],
+ car:{momento:'Protosistólico, breve', foco:'Fosa supraclavicular (más a la derecha)', irr:'Cuello / carótidas', int:'II–III/VI', tono:'Medio', forma:'Crescendo-decrescendo breve',
+ s2:'Normal', extra:'Disminuye o desaparece con la hiperextensión de los hombros (codos hacia atrás).'}},
+{id:'alto_gasto', n:'Soplo funcional de alto gasto (fiebre/anemia)', cat:'inocente', tipo:'sist', hr:135, foco:'pu',
+ s2:{mode:'fisio'}, s3:.25,
+ m:[{shape:'diamond', from:.1, to:.72, pk:.35, f:330, grade:3, tex:'soplante', foci:W({pu:1,erb:.8,ao:.6,tr:.5,mi:.4,ic:.4})}],
+ car:{momento:'Mesosistólico, eyectivo', foco:'Base (pulmonar / aórtico) y BEI', irr:'Escasa', int:'II–III/VI', tono:'Medio', forma:'Crescendo-decrescendo',
+ s2:'Normal', extra:'Debe disminuir o desaparecer al corregirse la causa (fiebre, anemia, hipertiroidismo, ejercicio). Reevaluar en condiciones basales.'}},
+
+/* ---------- CIV ---------- */
+{id:'civ_peq', n:'CIV pequeña (restrictiva)', cat:'patologico', les:'civ', tipo:'sist', hr:95, foco:'tr',
+ s2:{mode:'fisio'},
+ m:[{shape:'plateau', from:0, to:1, f:440, q:1.1, grade:4, tex:'aspero', foci:W({tr:1,erb:.85,mi:.6,pu:.45,ao:.35,ax:.3,ic:.2,do:.2})}],
+ car:{momento:'Holosistólico (comienza con S1)', foco:'BEI inferior (3.º–4.º EIC)', irr:'Localizado; puede irradiar en "rueda" al precordio', int:'III–IV/VI (frecuente frémito)', tono:'Agudo', forma:'En meseta',
+ s2:'Normal', extra:'Gran gradiente VI-VD → flujo de alta velocidad → soplo intenso.'}},
+{id:'civ_musc', n:'CIV muscular pequeña', cat:'patologico', les:'civ', tipo:'sist', hr:110, foco:'tr',
+ s2:{mode:'fisio'},
+ m:[{shape:'decresc', from:0, to:.6, f:470, grade:2, tex:'soplante', foci:W({tr:1,erb:.7,mi:.6,pu:.3})}],
+ car:{momento:'Protosistólico decreciente (termina antes de S2)', foco:'BEI inferior / mesocardio', irr:'—', int:'II–III/VI', tono:'Agudo', forma:'Decrescendo',
+ s2:'Normal', extra:'La contracción del septo muscular cierra el defecto en la segunda mitad de la sístole.'}},
+{id:'civ_grande', n:'CIV grande (no restrictiva)', cat:'patologico', les:'civ', tipo:'sist', hr:140, foco:'tr',
+ s2:{mode:'estrecho', p2:1.8}, s3:.3,
+ m:[{shape:'plateau', from:0, to:1, f:300, grade:2, tex:'aspero', foci:W({tr:1,erb:.85,mi:.7,pu:.5,ao:.3,ax:.3})},
+    {shape:'diamond', from:1.1, to:1.45, pk:1.2, f:95, q:1, grade:2, tex:'retumbo', foci:W({mi:1,tr:.35,ax:.45,erb:.2})}],
+ car:{momento:'Holosistólico + retumbo mesodiastólico apical', foco:'BEI inferior; retumbo en ápex', irr:'—', int:'II–III/VI (menos intenso que la CIV pequeña)', tono:'Medio-grave', forma:'Meseta; retumbo diastólico',
+ s2:'P2 aumentado (hipertensión pulmonar por hiperflujo)', extra:'El retumbo apical refleja hiperflujo mitral (Qp/Qs ≥ ~2:1).'}},
+{id:'civ_eisen', n:'CIV con enfermedad vascular pulmonar (Eisenmenger)', cat:'patologico', les:'civ', tipo:'ruidos', hr:90, foco:'pu',
+ s2:{mode:'unico', a2:1, p2:2.2}, click:{k:'pu', t:.055, a:.45},
+ m:[{shape:'diamond', from:.12, to:.5, pk:.25, f:300, grade:1, tex:'soplante', foci:W({pu:1,erb:.6})},
+    {shape:'decresc', from:1.02, to:1.5, f:430, grade:2, tex:'soplante', foci:W({pu:1,erb:.9,tr:.4})}],
+ car:{momento:'Soplo de CIV ausente o muy breve; protodiastólico de insuficiencia pulmonar', foco:'Foco pulmonar', irr:'—', int:'I–II/VI', tono:'Agudo', forma:'—',
+ s2:'Único y muy intenso (P2)', extra:'Al igualarse presiones el cortocircuito disminuye y el soplo desaparece: la "mejoría" auscultatoria es un signo de gravedad.'}},
+
+/* ---------- CIA ---------- */
+{id:'cia_os', n:'CIA ostium secundum', cat:'patologico', les:'cia', tipo:'sist', hr:95, foco:'pu',
+ s2:{mode:'fijo'},
+ m:[{shape:'diamond', from:.12, to:.8, pk:.4, f:290, grade:2, tex:'soplante', foci:W({pu:1,erb:.8,ic:.5,ao:.35,tr:.4,do:.2})},
+    {shape:'diamond', from:1.1, to:1.42, pk:1.2, f:100, q:1, grade:1, tex:'retumbo', foci:W({tr:1,erb:.3,mi:.3})}],
+ car:{momento:'Mesosistólico eyectivo (± retumbo mesodiastólico tricuspídeo)', foco:'Foco pulmonar; retumbo en BEI inferior', irr:'—', int:'II–III/VI', tono:'Medio', forma:'Crescendo-decrescendo',
+ s2:'Desdoblamiento amplio y FIJO (no varía con la respiración)', extra:'El soplo es de hiperflujo pulmonar, no del paso de sangre por la CIA.'}},
+{id:'cia_primum', n:'CIA ostium primum (con insuficiencia mitral)', cat:'patologico', les:'cia', tipo:'sist', hr:100, foco:'mi', rad:['axila_izq'],
+ s2:{mode:'fijo'},
+ m:[{shape:'diamond', from:.12, to:.8, pk:.4, f:290, grade:2, tex:'soplante', foci:W({pu:1,erb:.8,ic:.5,ao:.3,tr:.4})},
+    {shape:'plateau', from:0, to:1, f:450, grade:3, tex:'soplante', foci:W({mi:1,ax:.85,tr:.4,erb:.3})}],
+ car:{momento:'Eyectivo pulmonar + holosistólico apical (insuficiencia por hendidura mitral)', foco:'Pulmonar y ápex', irr:'Axila izquierda (componente mitral)', int:'II–III/VI', tono:'Medio / agudo', forma:'Diamante + meseta',
+ s2:'Desdoblamiento fijo', extra:'Defecto del septo AV parcial: buscar el componente regurgitante apical.'}},
+
+/* ---------- PCA ---------- */
+{id:'pca_peq', n:'PCA pequeña-moderada (niño)', cat:'patologico', les:'pca', tipo:'cont', hr:100, foco:'ic',
+ s2:{mode:'fisio'},
+ m:[{shape:'cont', from:.15, to:1.85, pk:1, f:300, grade:3, tex:'maquinaria', foci:W({ic:1,pu:.85,erb:.5,ao:.35,do:.35,tr:.25,mi:.2})}],
+ car:{momento:'Continuo, con pico alrededor de S2', foco:'Infraclavicular izquierdo / BESI alto', irr:'Espalda', int:'II–IV/VI', tono:'Medio, rudo', forma:'"En maquinaria", crescendo hasta S2 y decrescendo en diástole',
+ s2:'Normal, a menudo enmascarado por el soplo', extra:'La aorta supera a la pulmonar en sístole y diástole → flujo continuo.'}},
+{id:'pca_grande', n:'PCA grande (lactante)', cat:'patologico', les:'pca', tipo:'cont', hr:140, foco:'ic',
+ s2:{mode:'estrecho', p2:1.4}, s3:.35,
+ m:[{shape:'cont', from:.15, to:1.75, pk:1, f:280, grade:3, tex:'maquinaria', foci:W({ic:1,pu:.85,erb:.55,ao:.35,do:.3})},
+    {shape:'diamond', from:1.1, to:1.42, pk:1.2, f:95, q:1, grade:2, tex:'retumbo', foci:W({mi:1,ax:.4,tr:.3})}],
+ car:{momento:'Continuo + retumbo mesodiastólico apical', foco:'Infraclavicular izquierdo; ápex', irr:'Espalda', int:'III/VI', tono:'Rudo', forma:'Maquinaria',
+ s2:'P2 aumentado', extra:'Pulsos saltones, presión diferencial amplia, precordio hiperdinámico.'}},
+{id:'pca_prem', n:'PCA en el prematuro (sistólico)', cat:'patologico', les:'pca', tipo:'sist', hr:160, foco:'ic',
+ s2:{mode:'fisio'},
+ m:[{shape:'diamond', from:.12, to:1.12, pk:.8, f:290, grade:2, tex:'aspero', foci:W({ic:1,pu:.9,erb:.6,ao:.3,do:.3})}],
+ car:{momento:'Sistólico creciente que puede pasar levemente S2', foco:'BESI alto / infraclavicular izquierdo', irr:'—', int:'I–III/VI', tono:'Medio', forma:'Crescendo hasta S2',
+ s2:'Normal o enmascarado', extra:'Con RVP todavía elevada el gradiente diastólico es pequeño: el componente diastólico no se oye. Un ductus grande puede ser silente.'}},
+
+/* ---------- Estenosis pulmonar ---------- */
+{id:'ep_leve', n:'Estenosis pulmonar valvular leve-moderada', cat:'patologico', les:'ep', tipo:'sist', hr:95, foco:'pu', rad:['espalda','axila_izq','axila_der'],
+ s2:{mode:'fisio'}, click:{k:'pu', t:.055, a:.6, rv:true},
+ m:[{shape:'diamond', from:.14, to:.85, pk:.42, f:300, grade:3, tex:'aspero', foci:W({pu:1,erb:.75,ic:.7,do:.55,ax:.5,ao:.4,tr:.4,mi:.2,cu:.2})}],
+ car:{momento:'Mesosistólico eyectivo precedido por click', foco:'Foco pulmonar', irr:'Espalda y ambos campos pulmonares', int:'II–IV/VI', tono:'Medio, rudo', forma:'Crescendo-decrescendo',
+ s2:'Desdoblamiento normal o algo amplio', extra:'El click pulmonar disminuye o desaparece en inspiración (único ruido derecho que se atenúa al inspirar).'}},
+{id:'ep_severa', n:'Estenosis pulmonar valvular grave', cat:'patologico', les:'ep', tipo:'sist', hr:100, foco:'pu', rad:['espalda'],
+ s2:{mode:'amplio', p2:.35}, click:{k:'pu', t:.028, a:.35, rv:true}, s4:.25,
+ m:[{shape:'diamond', from:.08, to:1.12, pk:.68, f:280, grade:4, tex:'aspero', foci:W({pu:1,erb:.8,ic:.75,do:.6,ax:.5,ao:.45,tr:.45,cu:.2})}],
+ car:{momento:'Sistólico largo con pico tardío, sobrepasa A2', foco:'Foco pulmonar', irr:'Espalda', int:'IV–V/VI (frémito)', tono:'Rudo', forma:'Diamante con pico tardío',
+ s2:'Muy desdoblado con P2 débil', extra:'A mayor gravedad: soplo más largo, pico más tardío, click más precoz (o ausente) y P2 más débil.'}},
+
+/* ---------- Estenosis aórtica ---------- */
+{id:'ea_valv', n:'Estenosis aórtica valvular', cat:'patologico', les:'ea', tipo:'sist', hr:90, foco:'ao', rad:['cuello'],
+ s2:{mode:'fisio'}, click:{k:'ao', t:.045, a:.55},
+ m:[{shape:'diamond', from:.12, to:.9, pk:.45, f:330, grade:3, tex:'aspero', foci:W({ao:1,cu:.9,erb:.75,pu:.5,mi:.5,tr:.4,ic:.3,do:.15,ax:.2})}],
+ car:{momento:'Mesosistólico eyectivo; click de eyección', foco:'Foco aórtico / 3.er EIC izquierdo', irr:'Cuello y carótidas; frémito supraesternal', int:'II–IV/VI', tono:'Medio, rudo', forma:'Crescendo-decrescendo',
+ s2:'Normal (en grave: A2 débil, posible desdoblamiento paradójico)', extra:'El click aórtico se oye mejor en ápex y no varía con la respiración.'}},
+{id:'ea_sub', n:'Estenosis subaórtica (membrana)', cat:'patologico', les:'ea', tipo:'sist', hr:90, foco:'erb',
+ s2:{mode:'fisio'},
+ m:[{shape:'diamond', from:.12, to:.9, pk:.45, f:330, grade:3, tex:'aspero', foci:W({erb:1,ao:.8,tr:.6,mi:.6,pu:.5,cu:.4})},
+    {shape:'decresc', from:1.02, to:1.45, f:480, grade:1, tex:'soplante', foci:W({erb:1,ao:.7,tr:.5})}],
+ car:{momento:'Sistólico eyectivo sin click; puede asociar protodiastólico de insuficiencia aórtica', foco:'BEI medio / Erb', irr:'Menos al cuello que la valvular', int:'II–IV/VI', tono:'Medio', forma:'Crescendo-decrescendo',
+ s2:'Normal', extra:'Ausencia de click (la válvula no es la obstrucción). La insuficiencia aórtica es frecuente por lesión del chorro.'}},
+{id:'ea_supra', n:'Estenosis aórtica supravalvular', cat:'patologico', les:'ea', tipo:'sist', hr:90, foco:'ao', rad:['carotida_der'],
+ s2:{mode:'fisio'},
+ m:[{shape:'diamond', from:.12, to:.9, pk:.45, f:330, grade:3, tex:'aspero', foci:W({ao:1,cu:1,erb:.5,pu:.4,mi:.3})}],
+ car:{momento:'Sistólico eyectivo sin click', foco:'Foco aórtico / supraesternal', irr:'Carótida derecha (más que la izquierda)', int:'II–IV/VI', tono:'Medio', forma:'Crescendo-decrescendo',
+ s2:'Normal', extra:'Asociada al síndrome de Williams. Puede haber mayor presión en el brazo derecho (efecto Coanda).'}},
+
+/* ---------- Tetralogía de Fallot ---------- */
+{id:'tof', n:'Tetralogía de Fallot', cat:'patologico', les:'tof', tipo:'sist', hr:120, foco:'erb',
+ s2:{mode:'unico'}, click:{k:'ao', t:.05, a:.3},
+ m:[{shape:'diamond', from:.1, to:.9, pk:.45, f:270, grade:3, tex:'aspero', foci:W({erb:1,pu:.9,tr:.7,ao:.5,ic:.45,do:.35,mi:.3,cu:.2})}],
+ car:{momento:'Sistólico eyectivo (tracto de salida del VD)', foco:'BEI medio-alto (Erb / pulmonar)', irr:'Espalda (leve)', int:'II–IV/VI', tono:'Rudo', forma:'Crescendo-decrescendo',
+ s2:'Único (P2 inaudible)', extra:'La CIV es grande y no restrictiva: no genera soplo. A más obstrucción, soplo más corto y suave.'}},
+{id:'tof_crisis', n:'Tetralogía de Fallot — crisis hipercianótica', cat:'patologico', les:'tof', tipo:'sist', hr:160, foco:'erb',
+ s2:{mode:'unico'},
+ m:[{shape:'diamond', from:.12, to:.5, pk:.28, f:270, grade:1, tex:'aspero', foci:W({erb:1,pu:.9,tr:.6})}],
+ car:{momento:'Soplo muy breve o ausente', foco:'BEI medio-alto', irr:'—', int:'I/VI o inaudible', tono:'—', forma:'Breve',
+ s2:'Único', extra:'Durante la crisis cae el flujo pulmonar: el soplo se acorta o desaparece. Un soplo que "desaparece" en un niño más cianótico es una urgencia.'}},
+
+/* ---------- TGA ---------- */
+{id:'tga_ivs', n:'TGA con septo intacto', cat:'patologico', les:'tga', tipo:'ruidos', hr:150, foco:'pu',
+ s2:{mode:'unico', a2:1.6}, m:[],
+ car:{momento:'Sin soplo significativo', foco:'—', irr:'—', int:'—', tono:'—', forma:'—',
+ s2:'Único e intenso (aorta anterior)', extra:'Cianosis marcada sin soplo y con poca dificultad respiratoria: el soplo depende de lesiones asociadas, no de la transposición.'}},
+{id:'tga_civ', n:'TGA con CIV', cat:'patologico', les:'tga', tipo:'sist', hr:150, foco:'tr',
+ s2:{mode:'unico', a2:1.5},
+ m:[{shape:'plateau', from:0, to:1, f:340, grade:2, tex:'aspero', foci:W({tr:1,erb:.8,mi:.6,pu:.4})}],
+ car:{momento:'Holosistólico', foco:'BEI inferior', irr:'—', int:'II–III/VI', tono:'Medio', forma:'Meseta',
+ s2:'Único / intenso', extra:'Con CIV + estenosis pulmonar se agrega un soplo eyectivo en la base.'}},
+
+/* ---------- Coartación ---------- */
+{id:'coa_nino', n:'Coartación de aorta — niño mayor', cat:'patologico', les:'coa', tipo:'sist', hr:85, foco:'do', rad:['espalda'],
+ s2:{mode:'fisio'}, click:{k:'ao', t:.045, a:.35},
+ m:[{shape:'diamond', from:.22, to:1.08, pk:.6, f:300, grade:2, tex:'aspero', foci:W({do:1,ic:.65,pu:.6,ao:.5,erb:.4,ax:.45,cu:.3})}],
+ car:{momento:'Mesotelesistólico eyectivo (puede prolongarse tras S2)', foco:'Región interescapular izquierda y BESI alto', irr:'Espalda', int:'II–III/VI', tono:'Medio', forma:'Crescendo-decrescendo de inicio tardío',
+ s2:'Normal', extra:'Click aórtico si hay válvula bicúspide asociada. Pulsos femorales débiles/retrasados e HTA en miembros superiores.'}},
+{id:'coa_rn', n:'Coartación crítica neonatal', cat:'patologico', les:'coa', tipo:'ruidos', hr:175, foco:'mi',
+ s2:{mode:'estrecho', p2:1.4}, s3:.5, m:[],
+ car:{momento:'Frecuentemente sin soplo; ritmo de galope', foco:'—', irr:'—', int:'—', tono:'—', forma:'—',
+ s2:'P2 aumentado', extra:'Shock al cerrarse el ductus: pulsos femorales ausentes, acidosis. Ausencia de soplo NO excluye la cardiopatía.'}},
+
+/* ---------- Otras ---------- */
+{id:'canal_av', n:'Canal auriculoventricular completo', cat:'patologico', les:'canal', tipo:'sist', hr:140, foco:'tr', rad:['axila_izq'],
+ s2:{mode:'estrecho', p2:1.7},
+ m:[{shape:'plateau', from:0, to:1, f:380, grade:3, tex:'aspero', foci:W({mi:1,tr:.95,erb:.75,ax:.6,pu:.4})},
+    {shape:'diamond', from:1.1, to:1.45, pk:1.2, f:95, q:1, grade:2, tex:'retumbo', foci:W({mi:1,tr:.6,ax:.4})}],
+ car:{momento:'Holosistólico + retumbo mesodiastólico', foco:'BEI inferior y ápex', irr:'Axila izquierda', int:'II–III/VI', tono:'Medio', forma:'Meseta',
+ s2:'P2 aumentado, desdoblamiento estrecho', extra:'En el neonato el soplo puede ser escaso por RVP alta. Ecocardiograma a todo RN con síndrome de Down.'}},
+{id:'im', n:'Insuficiencia mitral congénita', cat:'patologico', les:'im', tipo:'sist', hr:100, foco:'mi', rad:['axila_izq'],
+ s2:{mode:'fisio'}, s3:.4,
+ m:[{shape:'plateau', from:0, to:1, f:460, grade:3, tex:'soplante', foci:W({mi:1,ax:.9,tr:.4,erb:.35,do:.25})}],
+ car:{momento:'Holosistólico', foco:'Ápex', irr:'Axila izquierda', int:'II–IV/VI', tono:'Agudo, soplante', forma:'Meseta',
+ s2:'Normal (amplio si hay gran volumen)', extra:'S3 y retumbo diastólico corto indican insuficiencia significativa.'}},
+{id:'it', n:'Insuficiencia tricuspídea', cat:'patologico', les:'it', tipo:'sist', hr:120, foco:'tr',
+ s2:{mode:'fisio'},
+ m:[{shape:'plateau', from:0, to:1, f:380, grade:2, tex:'soplante', foci:W({tr:1,erb:.6,mi:.35,pu:.2}), insp:1.7}],
+ car:{momento:'Holosistólico', foco:'BEI inferior', irr:'Hacia la derecha del esternón', int:'I–III/VI', tono:'Medio-agudo', forma:'Meseta',
+ s2:'Normal o P2 aumentado si hay hipertensión pulmonar', extra:'Aumenta con la inspiración (signo de Rivero-Carvallo). Transitoria frecuente en el RN con asfixia o HTPP.'}},
+{id:'em', n:'Estenosis mitral congénita', cat:'patologico', les:'em', tipo:'diast', hr:110, foco:'mi',
+ s1:1.7, s2:{mode:'estrecho', p2:1.5},
+ m:[{shape:'diamond', from:1.15, to:1.72, pk:1.3, f:85, q:1, grade:2, tex:'retumbo', foci:W({mi:1,ax:.4,tr:.3})},
+    {shape:'cresc', from:1.78, to:2, f:95, q:1, grade:2, tex:'retumbo', foci:W({mi:1,ax:.4,tr:.3})}],
+ car:{momento:'Mesodiastólico con refuerzo presistólico', foco:'Ápex (mejor con campana, decúbito lateral izquierdo)', irr:'—', int:'I–III/VI', tono:'Grave, retumbo', forma:'Retumbo + crescendo presistólico',
+ s2:'P2 aumentado', extra:'S1 intenso. El chasquido de apertura es menos frecuente que en la forma reumática.'}},
+{id:'ap_civ', n:'Atresia pulmonar con CIV (colaterales)', cat:'patologico', les:'apciv', tipo:'cont', hr:140, foco:'do', rad:['espalda','axila_izq','axila_der'],
+ s2:{mode:'unico'},
+ m:[{shape:'cont', from:.2, to:1.6, pk:1, f:270, grade:2, tex:'maquinaria', foci:W({do:1,ax:.75,ic:.5,pu:.45,erb:.3})}],
+ car:{momento:'Soplos continuos (colaterales aortopulmonares o ductus); puede no haber soplo', foco:'Espalda y campos pulmonares', irr:'Difusa', int:'I–III/VI', tono:'Medio', forma:'Continuo',
+ s2:'Único', extra:'No hay soplo del tracto de salida (no hay flujo anterógrado).'}},
+{id:'truncus', n:'Tronco arterioso común', cat:'patologico', les:'truncus', tipo:'sist', hr:145, foco:'erb',
+ s2:{mode:'unico', a2:1.5}, click:{k:'ao', t:.05, a:.6}, s3:.3,
+ m:[{shape:'diamond', from:.12, to:.85, pk:.42, f:310, grade:3, tex:'aspero', foci:W({erb:1,pu:.8,ao:.8,tr:.6,mi:.5})},
+    {shape:'decresc', from:1.02, to:1.5, f:450, grade:1, tex:'soplante', foci:W({erb:1,ao:.7,tr:.5})}],
+ car:{momento:'Sistólico eyectivo con click; ± protodiastólico de insuficiencia truncal', foco:'BEI medio', irr:'—', int:'II–IV/VI', tono:'Medio', forma:'Crescendo-decrescendo',
+ s2:'Único e intenso', extra:'Pulsos saltones; insuficiencia cardíaca precoz al caer la RVP.'}},
+{id:'ventana_ap', n:'Ventana aortopulmonar', cat:'patologico', les:'ventana', tipo:'sist', hr:140, foco:'pu',
+ s2:{mode:'estrecho', p2:1.8},
+ m:[{shape:'diamond', from:.1, to:.9, pk:.45, f:300, grade:2, tex:'soplante', foci:W({pu:1,erb:.8,ic:.6,ao:.5})}],
+ car:{momento:'Sistólico eyectivo (el continuo es raro)', foco:'BES medio-alto', irr:'—', int:'II–III/VI', tono:'Medio', forma:'Crescendo-decrescendo',
+ s2:'P2 intenso', extra:'Defectos grandes con hipertensión pulmonar precoz: diferencia con la PCA, que suele ser continua.'}},
+{id:'hlhs', n:'Fisiología univentricular (VI hipoplásico)', cat:'patologico', les:'univ', tipo:'ruidos', hr:165, foco:'pu',
+ s2:{mode:'unico', a2:1.3}, s3:.3,
+ m:[{shape:'diamond', from:.12, to:.7, pk:.35, f:300, grade:1, tex:'soplante', foci:W({pu:1,erb:.7,ic:.5})}],
+ car:{momento:'Soplo ausente o eyectivo suave inespecífico', foco:'BESI', irr:'—', int:'0–II/VI', tono:'—', forma:'—',
+ s2:'Único', extra:'La circulación sistémica depende del ductus: el RN se descompensa al cerrarse, a menudo sin soplo relevante.'}}
+];
+const SOUND = Object.fromEntries(SOUNDS.map(s => [s.id, s]));
+
+/* ===== Contenido teórico =====
+   Etiquetas: ev = respaldado por bibliografía/guías; fi = concepto fisiológico; si = simplificación educativa; co = controversia */
+const T = {
+  ev: '<span class="tag ev">Bibliografía / guía</span>',
+  fi: '<span class="tag fi">Fisiología</span>',
+  si: '<span class="tag si">Simplificación educativa</span>',
+  co: '<span class="tag co">Controversia</span>'
+};
+const L = (id, txt) => `<button class="listen" data-snd="${id}"><i></i>${txt || SOUND[id].n}</button>`;
+
+const REFS = {
+  nelson: 'Kliegman RM, St Geme JW III, Blum NJ, et al. <i>Nelson Textbook of Pediatrics</i>, 22.ª ed. Elsevier; 2024. Sección de cardiología: evaluación del sistema cardiovascular y cardiopatías congénitas.',
+  moss: 'Shaddy RE, Penny DJ, Feltes TF, Cetta F, Mital S (eds.). <i>Moss &amp; Adams\' Heart Disease in Infants, Children, and Adolescents</i>, 10.ª ed. Wolters Kluwer; 2022.',
+  park: 'Park MK, Salamat M. <i>Park\'s Pediatric Cardiology for Practitioners</i>, 7.ª ed. Elsevier; 2021. Capítulos de examen físico y soplos inocentes.',
+  braun: 'Libby P, Bonow RO, Mann DL, Tomaselli GF, Bhatt DL, Solomon SD (eds.). <i>Braunwald\'s Heart Disease: A Textbook of Cardiovascular Medicine</i>, 12.ª ed. Elsevier; 2022. Capítulo de examen físico cardiovascular.',
+  frank: 'Frank JE, Jacobe KM. Evaluation and management of heart murmurs in children. <i>Am Fam Physician</i>. 2011;84(7):793-800.',
+  oxi: 'Martin GR, Ewer AK, Gaviglio A, et al. Updated strategies for pulse oximetry screening for critical congenital heart disease. <i>Pediatrics</i>. 2020;146(1):e20191650.',
+  auc: 'Campbell RM, Douglas PS, Eidem BW, et al. ACC/AAP/AHA/ASE/HRS/SCAI/SCCT/SCMR/SOPE 2014 Appropriate use criteria for initial transthoracic echocardiography in outpatient pediatric cardiology. <i>J Am Coll Cardiol</i>. 2014;64(19):2039-2060.',
+  esc: 'Baumgartner H, De Backer J, Babu-Narayan SV, et al. 2020 ESC Guidelines for the management of adult congenital heart disease. <i>Eur Heart J</i>. 2021;42(6):563-645.'
+};
+const refList = keys => `<details class="refs"><summary>Bibliografía del módulo</summary><ol>${keys.map(k => `<li>${REFS[k]}</li>`).join('')}</ol></details>`;
+
+/* ---------- MÓDULO 1 ---------- */
+const FUND = [
+ {t:'Primer y segundo ruido', h:`
+ <p>${T.fi} <b>S1</b> corresponde al cierre de las válvulas auriculoventriculares (componentes mitral M1 y tricuspídeo T1) y marca el comienzo de la sístole ventricular. Se oye mejor en ápex y BEI inferior. <b>S2</b> corresponde al cierre de las válvulas semilunares (A2 y P2) y marca el fin de la sístole; se oye mejor en la base.</p>
+ <p>${T.si} Para identificar S1 en un lactante con FC alta, palpar el pulso carotídeo/braquial o el choque de punta: S1 precede inmediatamente al pulso.</p>
+ <p>${L('normal_nino')} ${L('normal_rn')}</p>`},
+ {t:'Desdoblamiento de S2', h:`
+ <p>${T.fi} En inspiración aumenta el retorno venoso al ventrículo derecho y aumenta la capacitancia pulmonar: la eyección del VD se prolonga y P2 se retrasa respecto de A2. En espiración el desdoblamiento se acorta o desaparece. Es el hallazgo más útil para descartar cardiopatía con sobrecarga derecha cuando es <b>normal</b>.</p>
+ <table class="stack"><thead><tr><th>Patrón</th><th>Qué se oye</th><th>Ejemplos</th></tr></thead><tbody>
+ <tr><td>Fisiológico</td><td>Se abre en inspiración, se cierra en espiración</td><td>Normal</td></tr>
+ <tr><td>Amplio y fijo</td><td>Separado y sin variación respiratoria</td><td>CIA, drenaje venoso pulmonar anómalo parcial</td></tr>
+ <tr><td>Amplio variable</td><td>Siempre separado, aumenta en inspiración</td><td>Estenosis pulmonar, bloqueo de rama derecha</td></tr>
+ <tr><td>Estrecho / P2 fuerte</td><td>Casi único con P2 intenso</td><td>Hipertensión pulmonar</td></tr>
+ <tr><td>Único</td><td>Un solo componente</td><td>Atresia pulmonar, TGA, Fallot, tronco arterioso, hipertensión pulmonar grave</td></tr>
+ <tr><td>Paradójico</td><td>Se abre en espiración</td><td>Estenosis aórtica grave, bloqueo de rama izquierda</td></tr>
+ </tbody></table>
+ <p>${L('normal_nino','Fisiológico')} ${L('cia_os','Fijo (CIA)')} ${L('ep_severa','Amplio (EP grave)')} ${L('htp','P2 fuerte')} ${L('tga_ivs','Único (TGA)')}</p>
+ <p class="note">${T.si} El simulador modela el desdoblamiento fisiológico con un ciclo respiratorio cada pocos latidos; con FC neonatal el intervalo A2–P2 se reduce y se percibe menos, igual que en la clínica.</p>`},
+ {t:'Tercer y cuarto ruido', h:`
+ <p>${T.fi} <b>S3</b>: protodiastólico, por la desaceleración brusca del llenado ventricular rápido. Puede ser normal en niños y adolescentes; con insuficiencia cardíaca o sobrecarga de volumen (CIV o PCA grandes, insuficiencia mitral) forma un galope.</p>
+ <p>${T.fi} <b>S4</b>: telediastólico, por la contracción auricular contra un ventrículo poco distensible. En pediatría se considera patológico (hipertrofia, miocardiopatía, isquemia).</p>
+ <p>Ambos son graves (baja frecuencia): se escuchan mejor con la campana apoyada suavemente, en ápex. ${L('s3_fisio')} ${L('s4')}</p>`},
+ {t:'Momento del soplo en el ciclo', h:`
+ <div class="grid3">
+ <div><h4 class="c-sist">Sistólicos</h4><ul><li><b>Protosistólico</b>: primera parte de la sístole (CIV muscular pequeña).</li><li><b>Mesosistólico</b>: comienza tras S1 y termina antes de S2; típico de los eyectivos.</li><li><b>Telesistólico</b>: segunda mitad (prolapso mitral, algunas coartaciones).</li><li><b>Holosistólico (pansistólico)</b>: de S1 a S2 (CIV, insuficiencia mitral o tricuspídea).</li></ul></div>
+ <div><h4 class="c-diast">Diastólicos</h4><ul><li><b>Protodiastólico</b>: decrescendo desde S2 (insuficiencia aórtica o pulmonar).</li><li><b>Mesodiastólico</b>: retumbo por flujo aumentado o estenosis AV (CIV/PCA grande, CIA, estenosis mitral).</li><li><b>Presistólico</b>: crescendo hacia S1 por la contracción auricular (estenosis mitral/tricuspídea).</li></ul><p>${T.ev} Un soplo diastólico <b>nunca</b> es inocente.</p></div>
+ <div><h4 class="c-cont">Continuos</h4><ul><li>Comienzan en sístole y atraviesan S2 hacia la diástole, sin necesidad de ocupar todo el ciclo.</li><li>Por gradiente de presión persistente en sístole y diástole: PCA, fístulas, colaterales, ventana AP, zumbido venoso.</li></ul></div>
+ </div>
+ <p>${L('civ_musc','Protosistólico')} ${L('ep_leve','Mesosistólico')} ${L('civ_peq','Holosistólico')} ${L('ea_sub','Protodiastólico (IAo)')} ${L('em','Mesodiastólico + presistólico')} ${L('pca_peq','Continuo')}</p>`},
+ {t:'Eyectivos y regurgitantes', h:`
+ <p>${T.fi} <b>Eyectivos</b>: el flujo atraviesa una válvula semilunar o un tracto de salida. Hay un intervalo silente tras S1 (contracción isovolumétrica), la intensidad sigue la velocidad del flujo (crescendo-decrescendo, "en diamante") y terminan antes del cierre de la válvula correspondiente.</p>
+ <p>${T.fi} <b>Regurgitantes</b>: el gradiente existe desde el cierre AV, por eso comienzan <i>con</i> S1 (lo enmascaran) y mantienen intensidad en meseta hasta S2.</p>
+ <p>${L('ep_leve','Eyectivo')} ${L('im','Regurgitante')}</p>`},
+ {t:'Intensidad: escala de Levine', h:`
+ <table class="stack"><thead><tr><th>Grado</th><th>Descripción</th></tr></thead><tbody>
+ <tr><td>I/VI</td><td>Apenas audible; requiere atención en ambiente silencioso</td></tr>
+ <tr><td>II/VI</td><td>Suave pero fácilmente audible</td></tr>
+ <tr><td>III/VI</td><td>Moderadamente intenso, sin frémito</td></tr>
+ <tr><td>IV/VI</td><td>Intenso, <b>con frémito</b></td></tr>
+ <tr><td>V/VI</td><td>Audible con el estetoscopio apenas apoyado</td></tr>
+ <tr><td>VI/VI</td><td>Audible con el estetoscopio separado del tórax</td></tr>
+ </tbody></table>
+ <p>${T.ev} Un soplo grado III o mayor, o con frémito, sugiere patología. ${T.si} El simulador reproduce la intensidad como amplitud relativa; el frémito no puede representarse con audio.</p>`},
+ {t:'Tono, timbre, duración y configuración', h:`
+ <ul><li><b>Frecuencia (tono)</b>: depende del gradiente de presión. Gradientes altos → agudo (CIV pequeña, insuficiencia mitral). Gradientes bajos con flujo alto → grave (retumbos diastólicos).</li>
+ <li><b>Timbre</b>: soplante, rudo/áspero, musical/vibratorio (Still), "en maquinaria" (PCA).</li>
+ <li><b>Duración</b>: qué fracción de la sístole o diástole ocupa.</li>
+ <li><b>Configuración</b>: crescendo, decrescendo, crescendo-decrescendo (diamante), meseta.</li></ul>
+ <p>${T.si} El fonocardiograma de la app dibuja la forma de onda sintética: lo útil es su envolvente (forma) y su posición respecto de S1 y S2, no la amplitud absoluta.</p>`},
+ {t:'Irradiación', h:`
+ <p>${T.fi} El soplo se transmite en la dirección del chorro y de la estructura que lo recibe.</p>
+ <ul><li>Estenosis aórtica valvular → cuello y carótidas.</li><li>Supravalvular aórtica → carótida derecha.</li><li>Estenosis pulmonar y ramas pulmonares → espalda y axilas.</li><li>Insuficiencia mitral → axila izquierda.</li><li>Coartación → región interescapular.</li><li>CIV pequeña → localizada en BEI.</li></ul>
+ <p>Ver el <a href="#mapa">mapa interactivo de auscultación</a>.</p>`},
+ {t:'Respiración, posición y maniobras', h:`
+ <table class="stack"><thead><tr><th>Maniobra</th><th>Efecto hemodinámico</th><th>Efecto auscultatorio</th></tr></thead><tbody>
+ <tr><td>Inspiración</td><td>↑ retorno venoso derecho</td><td>↑ soplos derechos (signo de Rivero-Carvallo en la IT); ↑ desdoblamiento de S2; el click pulmonar disminuye</td></tr>
+ <tr><td>Supino</td><td>↑ precarga</td><td>↑ Still y flujo pulmonar; el zumbido venoso desaparece</td></tr>
+ <tr><td>Sentado / de pie</td><td>↓ precarga</td><td>↓ soplos inocentes; aparece el zumbido venoso; ↑ miocardiopatía hipertrófica obstructiva</td></tr>
+ <tr><td>Valsalva (fase de esfuerzo)</td><td>↓ retorno venoso</td><td>↓ la mayoría de los soplos; ↑ obstrucción dinámica (MCH)</td></tr>
+ <tr><td>Cuclillas</td><td>↑ precarga y poscarga</td><td>↑ mayoría de soplos; ↓ MCH; en Fallot mejora el flujo pulmonar</td></tr>
+ <tr><td>Compresión yugular / rotación de cabeza</td><td>Interrumpe el flujo venoso cervical</td><td>Abole el zumbido venoso</td></tr>
+ <tr><td>Hiperextensión de hombros</td><td>Modifica el ángulo de los troncos supraaórticos</td><td>Atenúa el soplo arterial supraclavicular</td></tr>
+ </tbody></table>
+ <p>${T.si} En el simulador podés probar posición (supino/sentado), respiración y maniobras sobre los sonidos que las tienen modeladas: ${L('zumbido_venoso')} ${L('still')} ${L('it')}</p>`}
+];
+
+/* ---------- MÓDULO 2 ---------- */
+const INOC = [
+ {s:'still', edad:'2–7 años (pico preescolar)', mec:`${T.co} Mecanismo no establecido. Hipótesis: vibración de falsos tendones del VI o flujo de alta velocidad en un tracto de salida izquierdo / aorta ascendente de calibre relativamente pequeño.`,
+  dif:'El timbre musical y la variación con la posición lo distinguen de la CIV (holosistólica, aguda, rasposa) y de la obstrucción subaórtica (rudo, sin cambios posturales).'},
+ {s:'flujo_pulmonar', edad:'8–14 años', mec:`${T.fi} Turbulencia normal del flujo eyectivo en el tracto de salida del VD, más audible en niños con pared torácica delgada o pectus excavatum.`,
+  dif:'S2 con desdoblamiento fisiológico normal lo separa de la CIA (desdoblamiento fijo); la ausencia de click y de irradiación a la espalda lo separa de la estenosis pulmonar.'},
+ {s:'pps_rn', edad:'Recién nacido y lactante (especialmente prematuros/bajo peso); suele resolver en los primeros meses', mec:`${T.fi} Las ramas pulmonares son relativamente pequeñas al nacer y nacen con ángulo agudo del tronco; con el aumento del flujo pulmonar tras el nacimiento se genera turbulencia. Crecen con rapidez y el soplo desaparece.`,
+  dif:'Si persiste más allá del primer año o se acompaña de fenotipo sindrómico (Williams, Alagille, rubéola congénita), considerar estenosis periférica pulmonar orgánica.'},
+ {s:'zumbido_venoso', edad:'3–6 años', mec:`${T.fi} Turbulencia en la confluencia de las venas yugular interna y subclavia al entrar en la vena cava superior.`,
+  dif:'Única causa frecuente de soplo continuo inocente; se distingue de la PCA porque desaparece en supino o con compresión yugular, y por su localización (derecha, supraclavicular).'},
+ {s:'supraclavicular', edad:'Cualquier edad pediátrica y adolescencia', mec:`${T.fi} Turbulencia en el origen de los troncos braquiocefálicos desde el arco aórtico.`,
+  dif:'Se distingue de la estenosis aórtica por la ausencia de click, la localización supraclavicular más que precordial y la atenuación con hiperextensión de hombros.'},
+ {s:'alto_gasto', edad:'Cualquier edad', mec:`${T.fi} Aumento de la velocidad del flujo eyectivo por gasto cardíaco elevado (fiebre, anemia, ejercicio, hipertiroidismo, ansiedad).`,
+  dif:'Debe reevaluarse en condiciones basales; si persiste igual o aparece un nuevo signo, tratar como no inocente.'}
+];
+const INOC_VS = `
+<table class="stack cmp"><thead><tr><th>Característica</th><th class="c-ino">Sugiere inocente</th><th class="c-pat">Sugiere patológico</th></tr></thead><tbody>
+<tr><td>Momento</td><td>Sistólico (o zumbido venoso continuo)</td><td>Diastólico, holosistólico o continuo (salvo zumbido venoso)</td></tr>
+<tr><td>Intensidad</td><td>≤ II–III/VI, sin frémito</td><td>≥ III/VI o con frémito</td></tr>
+<tr><td>Duración</td><td>Corto, proto-mesosistólico</td><td>Largo, ocupa toda la sístole</td></tr>
+<tr><td>Timbre</td><td>Musical, vibratorio o soplante suave</td><td>Rudo, áspero</td></tr>
+<tr><td>Posición</td><td>Cambia con la posición</td><td>No varía</td></tr>
+<tr><td>S2</td><td>Desdoblamiento fisiológico</td><td>Fijo, único, P2 fuerte o paradójico</td></tr>
+<tr><td>Ruidos agregados</td><td>Ninguno (S3 puede ser normal)</td><td>Clicks, S4, galope</td></tr>
+<tr><td>Contexto</td><td>Niño asintomático, crecimiento normal</td><td>Síntomas, mal progreso de peso, cianosis, pulsos anormales, síndrome genético</td></tr>
+</tbody></table>
+<p>${T.ev} Ninguna característica aislada es definitiva: el diagnóstico de soplo inocente es clínico y requiere que <i>todo</i> el examen sea normal. Ante duda, el ecocardiograma lo realiza o indica el cardiólogo pediatra según criterios de uso apropiado.</p>
+<p>${T.si} Regla mnemotécnica "las 7 S" (en inglés): <i>sensitive</i> (cambia con la posición), <i>short</i>, <i>single</i> (S2 normal, sin ruidos agregados), <i>small</i> (localizado), <i>soft</i>, <i>sweet</i> (no rudo), <i>systolic</i>.</p>`;
+
+/* ---------- MÓDULO 3 ---------- */
+const LES = [
+ {id:'civ', t:'Comunicación interventricular (CIV)', g:'A', snd:['civ_peq','civ_musc','civ_grande','civ_eisen'], h:`
+ <p>${T.fi} El soplo nace del chorro a través del defecto, impulsado por el gradiente sistólico VI→VD. Por eso es <b>holosistólico</b> (el gradiente existe desde el cierre de las válvulas AV) y se oye en el <b>BEI inferior</b>.</p>
+ <h4>Tamaño del defecto y soplo</h4>
+ <table class="stack"><thead><tr><th>CIV</th><th>Gradiente VI–VD</th><th>Soplo</th><th>Otros hallazgos</th></tr></thead><tbody>
+ <tr><td>Pequeña (restrictiva)</td><td>Alto</td><td>Holosistólico agudo III–IV/VI, frémito</td><td>S2 normal, asintomático</td></tr>
+ <tr><td>Muscular pequeña</td><td>Alto, se cierra en sístole</td><td>Protosistólico decreciente</td><td>Frecuente cierre espontáneo</td></tr>
+ <tr><td>Moderada</td><td>Intermedio</td><td>Holosistólico II–III/VI</td><td>± Retumbo apical</td></tr>
+ <tr><td>Grande (no restrictiva)</td><td>Bajo: presiones casi iguales</td><td>Menos intenso, más grave</td><td>P2 fuerte, retumbo apical, S3, insuficiencia cardíaca</td></tr>
+ </tbody></table>
+ <p><b>¿Por qué una CIV pequeña suena más que una grande?</b> ${T.fi} La intensidad depende de la velocidad del chorro (proporcional a la raíz del gradiente, ecuación de Bernoulli simplificada) más que del volumen. Un orificio pequeño mantiene presiones VI y VD muy distintas → chorro de alta velocidad y turbulencia intensa. Un defecto grande iguala las presiones y el flujo, aunque voluminoso, es de baja velocidad.</p>
+ <h4>Evolución temporal</h4>
+ <p>${T.fi} Al nacer la RVP es alta y el gradiente es pequeño: el soplo puede no oírse los primeros días y aparecer a las 2–6 semanas al caer la RVP. Si se desarrolla enfermedad vascular pulmonar (Eisenmenger), el cortocircuito se reduce o invierte, el soplo se acorta o desaparece, P2 se vuelve muy intenso y puede aparecer insuficiencia pulmonar.</p>
+ <p>${T.ev} Irradiación: típicamente localizado; los perimembranosos pueden asociar insuficiencia aórtica (soplo diastólico) por prolapso valvar.</p>`},
+ {id:'cia', t:'Comunicación interauricular (CIA)', g:'B', snd:['cia_os','cia_primum'], h:`
+ <p>${T.fi} <b>El soplo no se produce por el paso de sangre a través de la CIA</b>: el gradiente entre aurículas es de pocos mmHg y el flujo es de baja velocidad (silente). Lo que se oye es el <b>hiperflujo</b> a través de la válvula pulmonar (estenosis pulmonar "relativa") → soplo eyectivo en foco pulmonar; si el Qp/Qs es grande, también un retumbo mesodiastólico tricuspídeo en BEI inferior.</p>
+ <p>${T.fi} <b>Desdoblamiento amplio y fijo de S2</b>: la sobrecarga de volumen del VD prolonga su eyección (P2 tardío) y, como las aurículas están comunicadas, los cambios respiratorios del retorno venoso se reparten entre ambos lados, por lo que el intervalo A2–P2 casi no varía.</p>
+ <table class="stack"><thead><tr><th>Tipo</th><th>Rasgos auscultatorios</th></tr></thead><tbody>
+ <tr><td>Ostium secundum</td><td>Eyectivo pulmonar II–III/VI, S2 fijo, ± retumbo tricuspídeo</td></tr>
+ <tr><td>Ostium primum (defecto AV parcial)</td><td>Igual + holosistólico apical por hendidura mitral, irradiado a axila</td></tr>
+ <tr><td>Seno venoso</td><td>Similar al secundum; frecuente drenaje venoso pulmonar anómalo parcial asociado</td></tr>
+ </tbody></table>
+ <p>${T.ev} En lactantes los hallazgos suelen ser sutiles y muchas CIA se diagnostican por ecocardiograma o en la edad escolar.</p>`},
+ {id:'pca', t:'Persistencia del conducto arterioso (PCA)', g:'C', snd:['pca_peq','pca_grande','pca_prem'], h:`
+ <p>${T.fi} El flujo por el ductus depende del gradiente aorta–pulmonar en cada momento del ciclo. Cuando la presión aórtica supera a la pulmonar en sístole y en diástole, el flujo es continuo y el soplo también: <b>"en maquinaria"</b>, con máximo alrededor de S2 (cuando la diferencia es mayor), en región infraclavicular izquierda.</p>
+ <h4>Recién nacido y prematuro</h4>
+ <p>${T.fi} Con RVP aún elevada, la presión pulmonar diastólica está cerca de la aórtica: solo hay gradiente significativo en sístole → <b>soplo sistólico</b> (a veces crescendo hasta S2). A medida que la RVP cae, el soplo se prolonga a la diástole y se vuelve continuo. Un ductus grande con presiones casi iguales puede ser <b>silente</b>.</p>
+ <p>${T.ev} En el prematuro, la significación hemodinámica se valora con ecocardiograma y clínica (pulsos saltones, precordio hiperdinámico, presión diferencial amplia, requerimientos respiratorios), no solo por el soplo. ${T.co} La indicación y el momento del tratamiento farmacológico o del cierre en prematuros son temas en revisión.</p>
+ <table class="stack"><thead><tr><th>Ductus</th><th>Soplo</th><th>Otros</th></tr></thead><tbody>
+ <tr><td>Pequeño</td><td>Continuo II–III/VI</td><td>Pulsos normales</td></tr>
+ <tr><td>Grande</td><td>Continuo + retumbo apical</td><td>Pulsos saltones, presión diferencial amplia, P2 fuerte, IC</td></tr>
+ <tr><td>Con hipertensión pulmonar</td><td>Solo sistólico o ausente</td><td>P2 intenso; si se invierte, cianosis diferencial (pies)</td></tr>
+ </tbody></table>
+ <p>Explorá la evolución con la RVP en el <a href="#neonatal">módulo de neonatología</a>.</p>`},
+ {id:'ep', t:'Estenosis pulmonar', g:'D', snd:['ep_leve','ep_severa'], h:`
+ <p>${T.fi} Soplo <b>eyectivo</b> en foco pulmonar irradiado a la espalda y ambos campos pulmonares. En la estenosis valvular con válvula móvil se oye un <b>click de eyección</b> (apertura brusca de la válvula en domo) que <b>disminuye en inspiración</b>: el aumento del llenado del VD abre parcialmente la válvula antes de la sístole.</p>
+ <h4>Gravedad</h4>
+ <ul><li>A mayor obstrucción: soplo más largo, pico más tardío, puede sobrepasar A2.</li><li>El click se acerca a S1 y puede desaparecer en las formas graves o con válvula displásica.</li><li>S2 cada vez más desdoblado con P2 más débil.</li><li>Puede aparecer S4 por hipertrofia del VD.</li></ul>
+ <p>${T.ev} La intensidad no es un indicador fiable de gravedad en la estenosis crítica neonatal: con bajo gasto el soplo puede ser suave. La gravedad se cuantifica por Doppler.</p>
+ <p>${T.si} La válvula displásica (p. ej., síndrome de Noonan) típicamente no produce click.</p>`},
+ {id:'ea', t:'Estenosis aórtica', g:'E', snd:['ea_valv','ea_sub','ea_supra'], h:`
+ <p>${T.fi} Soplo eyectivo en foco aórtico (o 3.er EIC izquierdo) irradiado al cuello, con frémito supraesternal frecuente. El <b>click aórtico</b> de la estenosis valvular se oye mejor en el ápex y <b>no varía</b> con la respiración.</p>
+ <table class="stack"><thead><tr><th>Nivel</th><th>Click</th><th>Irradiación / particularidades</th></tr></thead><tbody>
+ <tr><td>Valvular (bicúspide)</td><td>Sí</td><td>Cuello; insuficiencia aórtica posible</td></tr>
+ <tr><td>Subvalvular (membrana)</td><td>No</td><td>Máximo en BEI medio; insuficiencia aórtica frecuente</td></tr>
+ <tr><td>Supravalvular</td><td>No</td><td>Carótida derecha; Williams; presión mayor en brazo derecho</td></tr>
+ </tbody></table>
+ <p>${T.fi} Relación con el gradiente: a mayor gradiente, soplo más intenso, más largo y con pico más tardío; en la forma grave A2 se debilita y puede haber desdoblamiento paradójico y S4. ${T.ev} En la estenosis crítica neonatal con disfunción ventricular el soplo puede ser suave o ausente.</p>`},
+ {id:'tof', t:'Tetralogía de Fallot', g:'F', snd:['tof','tof_crisis'], h:`
+ <p>${T.fi} El soplo es <b>eyectivo</b> y proviene de la <b>obstrucción del tracto de salida del VD</b>, no de la CIV (grande, con presiones igualadas). S2 es único (P2 débil y tardío), y puede oírse un click aórtico por la aorta dilatada.</p>
+ <p>${T.fi} <b>Intensidad inversa a la gravedad</b>: cuanto más obstrucción, más sangre pasa de derecha a izquierda por la CIV y menos por el tracto de salida → soplo más corto y suave, y más cianosis.</p>
+ <p>${T.ev} <b>Crisis hipercianótica</b>: el espasmo infundibular reduce drásticamente el flujo pulmonar → el soplo se acorta o desaparece mientras aumentan cianosis, taquipnea e irritabilidad. Es una urgencia. Medidas iniciales: calmar al niño, posición genupectoral, oxígeno, analgesia/sedación (p. ej., morfina), expansión de volumen; fenilefrina o betabloqueantes según protocolo; corrección de acidosis. Evitar inotrópicos.</p>
+ <p>${T.ev} La saturación de oxígeno y el estado clínico son más importantes que el soplo para evaluar al paciente.</p>`},
+ {id:'tga', t:'Transposición de grandes arterias (TGA)', g:'G', snd:['tga_ivs','tga_civ'], h:`
+ <p>${T.fi} En la TGA con septo intacto no hay obstrucción ni cortocircuito de alta velocidad: <b>puede no existir soplo</b>. La mezcla se produce por el foramen oval y el ductus, a bajo gradiente. S2 es único e intenso porque la aorta es anterior y P2 (posterior) apenas se oye.</p>
+ <p>${T.ev} Se presenta con cianosis importante en las primeras horas, poco o nada mejorada con oxígeno, con dificultad respiratoria leve. Requiere PGE1, ecocardiograma urgente y eventual atrioseptostomía si la mezcla es insuficiente.</p>
+ <table class="stack"><thead><tr><th>Asociación</th><th>Hallazgo auscultatorio</th></tr></thead><tbody>
+ <tr><td>CIV</td><td>Holosistólico en BEI inferior; menos cianosis; insuficiencia cardíaca al caer la RVP</td></tr>
+ <tr><td>CIV + estenosis pulmonar / del tracto de salida izquierdo</td><td>Soplo eyectivo en la base</td></tr>
+ <tr><td>Coartación o arco hipoplásico</td><td>Pulsos femorales disminuidos; puede haber cianosis diferencial inversa</td></tr>
+ </tbody></table>`},
+ {id:'coa', t:'Coartación de aorta', g:'H', snd:['coa_nino','coa_rn'], h:`
+ <p>${T.fi} El estrechamiento genera un soplo eyectivo de <b>inicio tardío</b> (la sangre tarda en llegar al istmo) que se oye en BESI alto y sobre todo en la <b>región interescapular izquierda</b>; puede prolongarse más allá de S2. En niños mayores pueden oírse soplos continuos de colaterales intercostales.</p>
+ <table class="stack"><thead><tr><th></th><th>Neonato (crítica)</th><th>Niño mayor</th></tr></thead><tbody>
+ <tr><td>Presentación</td><td>Shock, acidosis, IC al cerrarse el ductus</td><td>Hipertensión arterial en MMSS, soplo, cefalea, claudicación</td></tr>
+ <tr><td>Soplo</td><td>Frecuentemente ausente o inespecífico; galope</td><td>Eyectivo interescapular; continuo de colaterales</td></tr>
+ <tr><td>Pulsos</td><td>Femorales débiles o ausentes (pueden ser normales con ductus abierto)</td><td>Femorales débiles y retrasados respecto del radial</td></tr>
+ <tr><td>Saturación</td><td>Pre &gt; post si hay flujo derecha–izquierda por el ductus</td><td>Normal</td></tr>
+ </tbody></table>
+ <p>${T.fi} El gradiente de presión entre brazos y piernas refleja la obstrucción. Con ductus amplio abierto el gradiente puede no existir; con colaterales extensas o disfunción ventricular puede subestimarse.</p>
+ <p>${T.ev} Asociación frecuente con válvula aórtica bicúspide (click aórtico) y síndrome de Turner.</p>`},
+ {id:'canal', t:'Canal auriculoventricular', g:'I', snd:['canal_av','cia_primum'], h:`
+ <p>${T.fi} El soplo holosistólico en BEI inferior y ápex combina el componente ventricular y la insuficiencia de la válvula AV común; puede haber retumbo mesodiastólico por hiperflujo y P2 fuerte por hipertensión pulmonar. ${T.ev} En el neonato, con RVP alta, el soplo puede ser mínimo; por eso se recomienda ecocardiograma a todos los recién nacidos con síndrome de Down.</p>`},
+ {id:'im', t:'Insuficiencia mitral congénita', g:'I', snd:['im'], h:`<p>${T.fi} Holosistólico agudo y soplante en ápex, irradiado a axila izquierda. S3 y un retumbo diastólico corto indican regurgitación significativa. Considerar origen anómalo de la coronaria izquierda (ALCAPA) ante insuficiencia mitral con disfunción ventricular en el lactante.</p>`},
+ {id:'it', t:'Insuficiencia tricuspídea', g:'I', snd:['it'], h:`<p>${T.fi} Holosistólico en BEI inferior que aumenta con la inspiración (Rivero-Carvallo). ${T.ev} En el recién nacido es frecuente una insuficiencia tricuspídea transitoria asociada a asfixia perinatal o hipertensión pulmonar persistente; otras causas: anomalía de Ebstein, displasia valvular.</p>`},
+ {id:'em', t:'Estenosis mitral congénita', g:'I', snd:['em'], h:`<p>${T.fi} Retumbo mesodiastólico grave en ápex con refuerzo presistólico, S1 intenso y P2 fuerte por hipertensión venosa pulmonar. Formas: válvula en paracaídas, anillo supravalvular mitral, complejo de Shone (asociada a obstrucciones izquierdas múltiples).</p>`},
+ {id:'apciv', t:'Atresia pulmonar con CIV', g:'I', snd:['ap_civ'], h:`<p>${T.fi} No hay flujo anterógrado al tronco pulmonar, por lo que <b>no existe soplo del tracto de salida</b>. El flujo pulmonar depende del ductus o de colaterales aortopulmonares mayores (MAPCAs), que pueden producir soplos continuos en espalda y campos pulmonares. S2 único. Con ductus como única fuente, el cierre ductal produce cianosis grave.</p>`},
+ {id:'truncus', t:'Tronco arterioso común', g:'I', snd:['truncus'], h:`<p>${T.fi} Soplo eyectivo por hiperflujo a través de la válvula truncal, click de eyección, S2 único e intenso, y a menudo soplo diastólico de insuficiencia truncal. Pulsos saltones por fuga diastólica hacia las pulmonares. Insuficiencia cardíaca precoz al caer la RVP. ${T.ev} Asociación con deleción 22q11.2.</p>`},
+ {id:'ventana', t:'Ventana aortopulmonar', g:'I', snd:['ventana_ap'], h:`<p>${T.fi} Comunicación entre aorta ascendente y tronco pulmonar, en general grande: igual que una PCA grande pero proximal. Por la hipertensión pulmonar precoz, el soplo suele ser <b>solo sistólico</b>; el continuo es infrecuente. Pulsos saltones e insuficiencia cardíaca.</p>`},
+ {id:'dsvd', t:'Doble salida del ventrículo derecho', g:'I', snd:['civ_grande','tof','tga_civ'], h:`<p>${T.fi} La auscultación depende de la localización de la CIV y de la presencia de estenosis pulmonar:</p><ul><li>CIV subaórtica sin estenosis pulmonar → fisiología de CIV grande (holosistólico, P2 fuerte, IC).</li><li>CIV subaórtica con estenosis pulmonar → fisiología tipo Fallot (eyectivo, S2 único, cianosis).</li><li>CIV subpulmonar (Taussig-Bing) → fisiología tipo TGA con CIV.</li></ul>`},
+ {id:'univ', t:'Fisiología univentricular', g:'I', snd:['hlhs'], h:`<p>${T.fi} El soplo depende de la obstrucción al flujo pulmonar o sistémico y de la insuficiencia de la válvula AV, no del corazón univentricular en sí. En el <b>síndrome de VI hipoplásico</b> suele haber S2 único y soplo ausente o inespecífico: la circulación sistémica depende del ductus y el neonato puede presentarse en shock al cerrarse. En la atresia tricuspídea con CIV restrictiva o estenosis pulmonar predominan los soplos eyectivos o de CIV y la cianosis.</p>`},
+ {id:'htp', t:'Hipertensión pulmonar (hallazgos asociados)', g:'I', snd:['htp','civ_eisen'], h:`<p>${T.fi} P2 intenso (palpable en casos graves), desdoblamiento estrecho, click de eyección pulmonar por dilatación del tronco, soplo protodiastólico de insuficiencia pulmonar (Graham Steell) y holosistólico de insuficiencia tricuspídea. En cardiopatías con cortocircuito, la aparición de hipertensión pulmonar <b>disminuye</b> los soplos del cortocircuito.</p>`}
+];
+
+/* ---------- MÓDULO 7: Neonatología ---------- */
+const NEO = [
+ {t:'Transición circulatoria', h:`
+ <p>${T.fi} Con la primera respiración cae bruscamente la resistencia vascular pulmonar (RVP), aumenta el flujo pulmonar y la presión en aurícula izquierda, se cierra funcionalmente el foramen oval y aumenta la RVS al retirarse la placenta. El ductus se contrae por el aumento de la PaO<sub>2</sub> y la caída de prostaglandinas circulantes: el cierre funcional suele ocurrir en las primeras 24–72 h en el RN de término; el anatómico, en semanas. En prematuros el cierre se retrasa.</p>
+ <p>${T.fi} La RVP sigue descendiendo durante las primeras semanas: por eso los soplos de cortocircuito izquierda–derecha (CIV, PCA) <b>aparecen o aumentan</b> días a semanas después del nacimiento, y los síntomas de hiperflujo suelen manifestarse a las 4–8 semanas.</p>`},
+ {t:'Soplos que aparecen y desaparecen', h:`
+ <ul><li><b>Soplos de transición</b>: soplo sistólico suave del ductus en cierre en las primeras horas, ramas pulmonares (${L('pps_rn','escuchar')}), insuficiencia tricuspídea transitoria.</li>
+ <li><b>Aparecen después</b>: CIV, PCA, canal AV (al caer la RVP).</li>
+ <li><b>Desaparecen</b>: el ductus que se cierra; o un soplo de cortocircuito que se apaga por hipertensión pulmonar (signo de alarma).</li></ul>
+ <p>${T.ev} Un soplo en el RN aparentemente sano es frecuente y muchas veces transitorio, pero las características que obligan a evaluación urgente son: intensidad ≥ III/VI, holosistólico, diastólico, S2 anormal, clicks, pulsos femorales disminuidos, cianosis o saturación anormal, dificultad respiratoria, mala perfusión.</p>`},
+ {t:'Por qué una cardiopatía crítica puede no tener soplo', h:`
+ <p>${T.ev} <b>La ausencia de soplo no excluye una cardiopatía congénita crítica.</b></p>
+ <ul><li>Sin gradiente de alta velocidad no hay turbulencia: TGA con septo intacto, atresia pulmonar, VI hipoplásico, drenaje venoso pulmonar anómalo total.</li>
+ <li>Con bajo gasto o disfunción ventricular, los soplos obstructivos se atenúan (estenosis aórtica o pulmonar críticas).</li>
+ <li>Las lesiones ductus dependientes pueden estar compensadas hasta que el ductus se cierra.</li></ul>
+ <p>${T.ev} La pulsioximetría de tamizaje (mano derecha y un pie, después de las 24 h de vida) aumenta la detección: se considera negativa con ≥ 95 % en mano derecha o pie y diferencia ≤ 3 %; positiva con &lt; 90 % en cualquier sitio; entre ambos valores se repite una vez (algoritmo AAP/AHA actualizado, 2020). Una prueba positiva requiere evaluación (incluido ecocardiograma) y no excluye otras causas como hipertensión pulmonar persistente o infección.</p>`},
+ {t:'Ductus dependencia', h:`
+ <div class="grid2">
+ <div><h4>Circulación sistémica ductus dependiente</h4><p>VI hipoplásico, interrupción del arco, coartación crítica, estenosis aórtica crítica. El ductus lleva sangre de la pulmonar a la aorta descendente: al cerrarse aparecen <b>pulsos débiles, mala perfusión, acidosis y shock</b>. Saturación preductal mayor que la postductal cuando el flujo ductal es derecha–izquierda.</p></div>
+ <div><h4>Circulación pulmonar ductus dependiente</h4><p>Atresia pulmonar, estenosis pulmonar crítica, atresia tricuspídea con obstrucción pulmonar, Fallot grave. El ductus lleva sangre de la aorta a la pulmonar: al cerrarse aparece <b>cianosis progresiva e hipoxemia grave</b>, a menudo sin dificultad respiratoria marcada.</p></div>
+ </div>
+ <p>${T.ev} Ante sospecha de lesión ductus dependiente se inicia infusión de prostaglandina E1 sin esperar la confirmación ecocardiográfica, con vigilancia de apneas; dosis según protocolo institucional.</p>`},
+ {t:'Soplo, cianosis y signos asociados', h:`
+ <table class="stack"><thead><tr><th>Combinación</th><th>Orientación</th></tr></thead><tbody>
+ <tr><td>Cianosis + sin soplo + poca dificultad respiratoria</td><td>TGA, atresia pulmonar; descartar HTPP</td></tr>
+ <tr><td>Cianosis + soplo eyectivo + S2 único</td><td>Fallot, atresia tricuspídea con EP</td></tr>
+ <tr><td>Pulsos débiles + mala perfusión ± galope</td><td>Obstrucción izquierda ductus dependiente</td></tr>
+ <tr><td>Taquipnea + soplo holosistólico/continuo + P2 fuerte (semanas)</td><td>Cortocircuito izquierda–derecha grande</td></tr>
+ <tr><td>Dificultad respiratoria grave + cianosis + sin soplo</td><td>Enfermedad pulmonar, HTPP, drenaje venoso pulmonar anómalo total obstructivo</td></tr>
+ </tbody></table>`}
+];
+
+/* ===== Casos clínicos (ficticios, con fines docentes) =====
+   q: [{q, o:[opciones], a: índice correcto en o, e: explicación}] — las opciones se mezclan al mostrarse. */
+const CASES = [
+{id:'c1', t:'Preescolar en control de salud', dif:'Básico', snd:'still',
+ d:{Edad:'4 años', Motivo:'Control de salud; el pediatra ausculta un soplo por primera vez', Antecedentes:'Sin antecedentes; crecimiento en percentil 50', FC:'96 lpm', FR:'22 rpm', Sat:'99 % aire ambiente', Pulsos:'Normales en 4 miembros', Perfusión:'Normal', Examen:'Activo, sin hepatomegalia. S2 con desdoblamiento fisiológico.', Soplo:'Sistólico II/VI, vibratorio y musical, entre BEI inferior y ápex; disminuye al sentarse.'},
+ q:[
+ {q:'¿En qué momento del ciclo ocurre el soplo?', o:['Proto-mesosistólico','Holosistólico','Protodiastólico','Continuo'], a:0, e:'Comienza tras S1 y termina antes de S2: proto-mesosistólico, como corresponde a un soplo de flujo.'},
+ {q:'¿Cuál es su localización característica?', o:['Entre BEI inferior y ápex','Infraclavicular izquierda','Foco aórtico con irradiación al cuello','Interescapular izquierda'], a:0, e:'El soplo de Still se oye máximo entre el BEI inferior y el ápex, con poca irradiación.'},
+ {q:'¿Cuál es el mecanismo más aceptado?', o:['No establecido; vibración de estructuras del tracto de salida izquierdo o falsos tendones','Cortocircuito por CIV muscular','Hiperflujo pulmonar por CIA','Obstrucción subaórtica'], a:0, e:'El mecanismo exacto no está establecido; las hipótesis incluyen falsos tendones del VI y flujo de alta velocidad en un tracto de salida izquierdo pequeño.'},
+ {q:'¿Qué diagnóstico es más probable?', o:['Soplo de Still (inocente)','CIV perimembranosa pequeña','Estenosis subaórtica','Insuficiencia mitral'], a:0, e:'Timbre musical, grado II, variación postural, S2 normal y niño asintomático: soplo de Still.'},
+ {q:'¿Qué signos clínicos apoyan la benignidad?', o:['S2 normal, sin clicks, pulsos normales, niño asintomático y cambio postural','Frémito y soplo grado IV','S2 fijo','Pulsos femorales débiles'], a:0, e:'El diagnóstico de soplo inocente exige que todo el examen sea normal; el cambio con la posición lo refuerza.'},
+ {q:'¿Qué estudio complementario solicitarías?', o:['Ninguno de rutina si el examen es típico; derivar si hay dudas','Ecocardiograma urgente','Cateterismo','Holter de 24 h'], a:0, e:'Con un soplo inocente típico y examen normal no se requieren estudios de rutina; ante duda diagnóstica corresponde evaluación por cardiología pediátrica.'},
+ {q:'¿Qué conducta inicial corresponde?', o:['Explicar a la familia que es un soplo inocente y que no restringe actividades','Profilaxis de endocarditis','Restricción deportiva','Diurético'], a:0, e:'El soplo inocente no requiere restricciones ni profilaxis; tranquilizar con explicación clara.'}
+ ]},
+{id:'c2', t:'Lactante exprematuro con soplo en axilas', dif:'Básico', snd:'pps_rn',
+ d:{'Edad gestacional':'33 semanas', Edad:'6 semanas', Motivo:'Soplo detectado en control', Antecedentes:'Prematuro, sin cardiopatía conocida; buena ganancia de peso', FC:'148 lpm', FR:'38 rpm', Sat:'99 %', Pulsos:'Normales, femorales presentes', Perfusión:'Normal', Examen:'Sin taquipnea ni hepatomegalia. S2 normal.', Soplo:'Mesosistólico I–II/VI en BESI alto, más audible en ambas axilas y en la espalda.'},
+ q:[
+ {q:'¿En qué momento del ciclo ocurre el soplo?', o:['Mesosistólico eyectivo','Holosistólico','Continuo','Mesodiastólico'], a:0, e:'Eyectivo, de mesosístole.'},
+ {q:'¿Hacia dónde irradia típicamente?', o:['Axilas y espalda','Cuello','Ápex','No irradia'], a:0, e:'El soplo de ramas pulmonares se transmite a ambas axilas y a la espalda, a menudo más que al precordio.'},
+ {q:'¿Cuál es el mecanismo?', o:['Turbulencia en ramas pulmonares relativamente pequeñas y anguladas al nacer','CIV restrictiva','Ductus persistente','Estenosis valvular pulmonar'], a:0, e:'Las ramas pulmonares son relativamente hipoplásicas al nacer y reciben más flujo tras la transición.'},
+ {q:'¿Qué diagnóstico es más probable?', o:['Soplo inocente de ramas pulmonares del lactante','Estenosis pulmonar valvular','CIA','Coartación'], a:0, e:'Prematuro, soplo suave irradiado a axilas y espalda, examen normal: soplo de ramas pulmonares.'},
+ {q:'¿Qué hallazgo te haría replantear el diagnóstico?', o:['Persistencia más allá del año o rasgos sindrómicos (Williams, Alagille)','Desaparición a los 4 meses','Ganancia de peso normal','Saturación normal'], a:0, e:'La estenosis periférica orgánica se asocia a síndromes de Williams, Alagille o rubéola congénita y no regresa.'},
+ {q:'¿Qué conducta inicial corresponde?', o:['Control clínico; esperar su desaparición en los primeros meses','PGE1','Diuréticos','Cateterismo diagnóstico'], a:0, e:'Es benigno y transitorio; control clínico. Si persiste o hay dudas, evaluación cardiológica.'}
+ ]},
+{id:'c3', t:'Prematuro extremo con precordio hiperdinámico', dif:'Avanzado', snd:'pca_prem',
+ d:{'Edad gestacional':'27 semanas', Edad:'Día 4 de vida', Motivo:'Aumento de requerimiento de oxígeno y del soporte ventilatorio', Antecedentes:'Surfactante al nacer', FC:'168 lpm', FR:'Ventilación no invasiva', 'Sat preductal':'93 %', 'Sat postductal':'92 %', Pulsos:'Saltones, palmares palpables', Perfusión:'Relleno capilar 2 s; presión diferencial amplia', Examen:'Precordio hiperdinámico.', Soplo:'Sistólico II/VI creciente en BESI alto/infraclavicular izquierdo.'},
+ q:[
+ {q:'¿Por qué el soplo es sistólico y no continuo?', o:['La RVP aún elevada limita el gradiente diastólico aorta–pulmonar','El ductus está cerrado','Es una CIV','Es un soplo inocente'], a:0, e:'Con presión pulmonar diastólica relativamente alta, solo hay gradiente significativo en sístole.'},
+ {q:'¿Cuál es su localización típica?', o:['BESI alto / infraclavicular izquierda','Ápex','BEI inferior','Foco aórtico'], a:0, e:'Proyección del ductus en el tórax.'},
+ {q:'¿Qué fisiología explica los pulsos saltones?', o:['Fuga diastólica aórtica hacia la circulación pulmonar ("robo ductal")','Coartación','Hipovolemia','Estenosis aórtica'], a:0, e:'El flujo diastólico de aorta a pulmonar reduce la presión diastólica y amplía la presión diferencial.'},
+ {q:'¿Qué diagnóstico es más probable?', o:['PCA hemodinámicamente significativa','Soplo inocente','Coartación crítica','HTPP'], a:0, e:'Prematuro con soplo, pulsos saltones, precordio hiperdinámico y empeoramiento respiratorio.'},
+ {q:'¿Qué estudio complementario solicitarías?', o:['Ecocardiograma (tamaño ductal, dirección del flujo, sobrecarga izquierda, flujo diastólico en aorta descendente)','Radiografía de abdomen','EEG','Holter'], a:0, e:'El ecocardiograma confirma y gradúa la significación hemodinámica.'},
+ {q:'¿Qué afirmación sobre el tratamiento es correcta?', o:['La indicación y el momento del cierre en prematuros son controvertidos y se definen según protocolo y evaluación individual','Todo ductus del prematuro debe cerrarse quirúrgicamente','El soplo intenso es suficiente para indicar cierre','Debe iniciarse PGE1'], a:0, e:'Las estrategias (expectante, farmacológica, cierre) están en revisión; se individualizan según clínica y ecocardiografía. La PGE1 mantendría el ductus abierto.'},
+ {q:'¿Qué hallazgo NO excluye un ductus grande?', o:['Ausencia de soplo','Pulsos saltones','Presión diferencial amplia','Cardiomegalia'], a:0, e:'Un ductus grande con presiones casi igualadas puede ser silente ("ductus silente").'}
+ ]},
+{id:'c4', t:'Lactante con taquipnea al alimentarse', dif:'Intermedio', snd:'civ_grande',
+ d:{Edad:'7 semanas', Motivo:'Sudoración y cansancio con las tomas, escasa ganancia de peso', Antecedentes:'Término, sin soplo al alta', FC:'150 lpm', FR:'62 rpm', Sat:'97 %', Pulsos:'Normales', Perfusión:'Normal', Examen:'Hepatomegalia de 3 cm. P2 aumentado.', Soplo:'Holosistólico III/VI en BEI inferior y retumbo mesodiastólico apical.'},
+ q:[
+ {q:'¿En qué momento del ciclo ocurre el soplo principal?', o:['Holosistólico','Mesosistólico eyectivo','Continuo','Protodiastólico'], a:0, e:'Comienza con S1 y llega a S2.'},
+ {q:'¿Dónde es máximo?', o:['BEI inferior','Foco aórtico','Infraclavicular izquierdo','Interescapular'], a:0, e:'Proyección del septo interventricular.'},
+ {q:'¿Qué indica el retumbo mesodiastólico apical?', o:['Hiperflujo a través de la válvula mitral por cortocircuito grande (Qp/Qs elevado)','Estenosis mitral orgánica','Insuficiencia aórtica','Es normal'], a:0, e:'El exceso de retorno venoso pulmonar atraviesa la mitral y genera un retumbo de flujo.'},
+ {q:'¿Por qué el soplo no apareció al nacer?', o:['La RVP elevada limitaba el cortocircuito; al descender, aumentaron el flujo y el soplo','Porque la CIV se formó después','Porque el ductus lo ocultaba siempre','Por error del examinador'], a:0, e:'El cortocircuito izquierda–derecha crece a medida que cae la RVP en las primeras semanas.'},
+ {q:'¿Qué diagnóstico es más probable?', o:['CIV grande con insuficiencia cardíaca','Soplo de Still','CIA ostium secundum','Coartación del niño mayor'], a:0, e:'Insuficiencia cardíaca a las 4–8 semanas, holosistólico, retumbo y P2 fuerte.'},
+ {q:'¿Qué estudio solicitarías?', o:['Ecocardiograma Doppler','Cateterismo inicial','Resonancia cerebral','Ninguno'], a:0, e:'Define tamaño, localización, gradiente y presión pulmonar estimada.'},
+ {q:'¿Qué conducta inicial corresponde?', o:['Tratamiento de la insuficiencia cardíaca, optimizar nutrición y derivar a cardiología para definir cierre','Alta sin control','PGE1','Restricción hídrica estricta como única medida'], a:0, e:'Diuréticos y soporte nutricional; la cirugía se planifica si hay falla de medro o hipertensión pulmonar.'}
+ ]},
+{id:'c5', t:'Escolar con desdoblamiento que no cambia', dif:'Intermedio', snd:'cia_os',
+ d:{Edad:'6 años', Motivo:'Soplo en examen preescolar', Antecedentes:'Infecciones respiratorias frecuentes; asintomática', FC:'92 lpm', FR:'20 rpm', Sat:'99 %', Pulsos:'Normales', Perfusión:'Normal', Examen:'Impulso paraesternal derecho leve.', Soplo:'Mesosistólico II/VI en foco pulmonar. S2 desdoblado en inspiración y espiración.'},
+ q:[
+ {q:'¿Qué tipo de soplo es?', o:['Mesosistólico eyectivo','Holosistólico','Continuo','Diastólico'], a:0, e:'Crescendo-decrescendo en foco pulmonar.'},
+ {q:'¿Qué produce el soplo?', o:['Hiperflujo por la válvula pulmonar','El paso de sangre a través de la CIA','Estenosis valvular pulmonar orgánica','Insuficiencia tricuspídea'], a:0, e:'El gradiente interauricular es mínimo y silente; el soplo es por exceso de flujo pulmonar.'},
+ {q:'¿Por qué el desdoblamiento de S2 es fijo?', o:['Las aurículas comunicadas reparten los cambios respiratorios del retorno; el VD con sobrecarga de volumen retrasa P2','Por bloqueo de rama izquierda','Por hipertensión pulmonar grave','Por estenosis aórtica'], a:0, e:'El intervalo A2–P2 queda prolongado y casi sin variación respiratoria.'},
+ {q:'¿Qué diagnóstico es más probable?', o:['CIA ostium secundum','Soplo de flujo pulmonar inocente','Estenosis pulmonar valvular','CIV pequeña'], a:0, e:'El S2 fijo la distingue del soplo de flujo inocente.'},
+ {q:'¿Qué otro hallazgo podría aparecer con un cortocircuito grande?', o:['Retumbo mesodiastólico tricuspídeo en BEI inferior','Click aórtico apical','Soplo continuo','Pulsos femorales débiles'], a:0, e:'Hiperflujo tricuspídeo con Qp/Qs grande.'},
+ {q:'¿Qué estudio solicitarías?', o:['Ecocardiograma','Ninguno: es inocente','Prueba de esfuerzo','Cateterismo diagnóstico'], a:0, e:'Confirma tipo, tamaño, sobrecarga del VD y drenaje venoso pulmonar.'},
+ {q:'¿Qué conducta corresponde?', o:['Derivación a cardiología para definir cierre según tamaño y repercusión','Cirugía de urgencia','Restricción deportiva absoluta','PGE1'], a:0, e:'El cierre (percutáneo o quirúrgico) se programa si hay sobrecarga del VD; no es una urgencia.'}
+ ]},
+{id:'c6', t:'Tamizaje con oxímetro positivo en RN sin soplo', dif:'Avanzado', snd:'coa_rn',
+ d:{'Edad gestacional':'39 semanas', Edad:'30 horas', Motivo:'Tamizaje de pulsioximetría', Antecedentes:'Embarazo controlado, ecografías normales', FC:'155 lpm', FR:'48 rpm', 'Sat mano derecha':'97 %', 'Sat pie':'91 %', Pulsos:'Femorales difíciles de palpar', Perfusión:'Relleno capilar 3 s en miembros inferiores', Examen:'Sin soplo audible. Leve taquipnea.', Soplo:'Ausente.'},
+ q:[
+ {q:'¿Cómo se interpreta el tamizaje?', o:['Positivo: diferencia mano–pie > 3 % (requiere evaluación)','Negativo','Dudoso sin necesidad de repetir','Normal para la edad'], a:0, e:'Según el algoritmo actualizado, una diferencia > 3 % (o < 90 % en cualquier sitio) requiere evaluación; entre 90–94 % se repite una vez.'},
+ {q:'¿Qué indica una saturación postductal menor que la preductal?', o:['Flujo derecha–izquierda por el ductus hacia la aorta descendente','Cortocircuito izquierda–derecha','Error de medición siempre','Anemia'], a:0, e:'Ocurre en obstrucciones del arco ductus dependientes y en la hipertensión pulmonar persistente.'},
+ {q:'¿La ausencia de soplo descarta cardiopatía crítica?', o:['No; muchas cardiopatías ductus dependientes no tienen soplo significativo','Sí, siempre','Sí, si la saturación preductal es normal','Solo en prematuros'], a:0, e:'Lesión clave del módulo neonatal: la ausencia de soplo no excluye cardiopatía crítica.'},
+ {q:'¿Qué diagnóstico debe descartarse primero?', o:['Obstrucción del arco aórtico ductus dependiente (coartación crítica / interrupción)','Soplo inocente','CIV pequeña','Zumbido venoso'], a:0, e:'Pulsos femorales débiles + diferencial de saturación + perfusión distal disminuida.'},
+ {q:'¿Qué signos clínicos buscarías?', o:['Pulsos y presión arterial en los 4 miembros, perfusión, hepatomegalia, galope','Solo el soplo','Reflejos arcaicos','Fontanela'], a:0, e:'El gradiente de pulsos/presión y los signos de bajo gasto orientan la obstrucción izquierda.'},
+ {q:'¿Qué estudio solicitarías?', o:['Ecocardiograma urgente','Repetir tamizaje en una semana','Ecografía cerebral','Radiografía de cadera'], a:0, e:'Confirma la anatomía del arco y la dependencia ductal.'},
+ {q:'¿Qué conducta inicial corresponde?', o:['Iniciar PGE1, estabilizar y trasladar a centro con cirugía cardiovascular','Alta con control ambulatorio','Oxígeno al 100 % como único tratamiento','Indometacina'], a:0, e:'Mantener el ductus abierto es prioritario. La indometacina lo cerraría.'}
+ ]},
+{id:'c7', t:'RN cianótico sin soplo', dif:'Avanzado', snd:'tga_ivs',
+ d:{'Edad gestacional':'40 semanas', Edad:'8 horas', Motivo:'Cianosis central', Antecedentes:'Sin diagnóstico prenatal', FC:'150 lpm', FR:'55 rpm, sin tiraje', 'Sat preductal':'72 %', 'Sat postductal':'76 %', Pulsos:'Normales', Perfusión:'Normal', Examen:'Cianosis que no mejora con oxígeno. S2 único e intenso.', Soplo:'Ausente.'},
+ q:[
+ {q:'¿Qué esperás al auscultar?', o:['Sin soplo significativo y S2 único intenso','Soplo continuo','Holosistólico III/VI','Retumbo diastólico'], a:0, e:'Sin lesiones asociadas no hay flujo turbulento de alta velocidad.'},
+ {q:'¿Por qué S2 es único e intenso?', o:['La aorta es anterior y P2 (posterior) apenas se oye','Por estenosis pulmonar','Por bloqueo de rama','Por HTPP siempre'], a:0, e:'La relación espacial de los grandes vasos favorece la audición de A2.'},
+ {q:'¿Qué sugiere la saturación postductal mayor que la preductal?', o:['Cianosis diferencial inversa, sugestiva de TGA con flujo ductal de la pulmonar a la aorta','Coartación aislada','Normalidad','Sepsis'], a:0, e:'En la TGA la pulmonar lleva la sangre más oxigenada; si la presión pulmonar es alta (o hay obstrucción del arco), el ductus la deriva a la aorta descendente y la saturación postductal supera a la preductal.'},
+ {q:'¿Qué diagnóstico es más probable?', o:['TGA con septo intacto','Tetralogía de Fallot','CIV grande','Soplo inocente'], a:0, e:'Cianosis intensa, sin soplo, poca dificultad respiratoria, S2 único.'},
+ {q:'¿Qué estudio solicitarías?', o:['Ecocardiograma urgente','Solo radiografía','Prueba de hiperoxia como único estudio','Holter'], a:0, e:'Confirma la anatomía y evalúa la mezcla a nivel auricular y ductal.'},
+ {q:'¿Qué conducta inicial corresponde?', o:['PGE1, estabilización y evaluación de atrioseptostomía si la mezcla auricular es insuficiente','Esperar 48 h','Indometacina','Alta precoz'], a:0, e:'Mantener el ductus y asegurar mezcla auricular son las medidas iniciales.'}
+ ]},
+{id:'c8', t:'Lactante con episodios de irritabilidad y cianosis', dif:'Avanzado', snd:'tof',
+ d:{Edad:'4 meses', Motivo:'Episodios matinales de llanto con cianosis intensa', Antecedentes:'Soplo conocido desde el mes de vida', FC:'130 lpm (basal)', FR:'40 rpm', Sat:'86 % basal', Pulsos:'Normales', Perfusión:'Normal', Examen:'Durante el episodio: taquipnea, cianosis marcada y el soplo se hace casi inaudible.', Soplo:'Basal: eyectivo III/VI en BEI medio-alto, S2 único.'},
+ q:[
+ {q:'¿Qué tipo de soplo basal tiene?', o:['Sistólico eyectivo','Holosistólico','Continuo','Diastólico'], a:0, e:'Proviene de la obstrucción del tracto de salida del VD.'},
+ {q:'¿Dónde es máximo?', o:['BEI medio-alto','Ápex','Infraclavicular izquierdo','Interescapular'], a:0, e:'Proyección del infundíbulo del VD.'},
+ {q:'¿Por qué el soplo disminuye durante el episodio?', o:['El espasmo infundibular reduce el flujo pulmonar y aumenta el cortocircuito derecha–izquierda','Porque el defecto se cierra','Porque mejora la obstrucción','Por artefacto'], a:0, e:'Menos flujo por el tracto de salida → soplo más corto y suave; un signo de gravedad.'},
+ {q:'¿Qué diagnóstico es más probable?', o:['Tetralogía de Fallot con crisis hipercianótica','TGA','CIV grande','Soplo inocente'], a:0, e:'Cianosis basal, soplo eyectivo, S2 único y crisis.'},
+ {q:'¿Qué signo buscarías además de la auscultación?', o:['Saturación, estado de conciencia, acidosis','Pulsos saltones','Hepatomegalia aislada','Esplenomegalia'], a:0, e:'La saturación y el estado clínico definen la gravedad mejor que el soplo.'},
+ {q:'¿Qué medida inicial es correcta en la crisis?', o:['Posición genupectoral, calmar, oxígeno; analgesia/sedación y volumen; vasoconstrictor o betabloqueante según protocolo','Inotrópicos como primera línea','PGE1','Diuréticos'], a:0, e:'Las medidas aumentan la RVS y reducen el espasmo; los inotrópicos pueden empeorar la obstrucción dinámica.'},
+ {q:'¿Qué implica para el manejo definitivo?', o:['Indica necesidad de evaluar cirugía (corrección o paliación) a corto plazo','Ninguna implicancia','Control anual','Solo hierro'], a:0, e:'Las crisis indican obstrucción significativa y obligan a planificar la intervención.'}
+ ]},
+{id:'c9', t:'Escolar con hipertensión en control', dif:'Intermedio', snd:'coa_nino',
+ d:{Edad:'9 años', Motivo:'Presión arterial elevada en control escolar', Antecedentes:'Cefaleas ocasionales', FC:'84 lpm', FR:'18 rpm', Sat:'99 %', 'PA brazo derecho':'138/82 mmHg', 'PA pierna':'104/70 mmHg', Pulsos:'Femorales débiles y retrasados respecto del radial', Perfusión:'Normal', Examen:'Click de eyección en ápex.', Soplo:'Sistólico II/VI en BESI alto, más audible en región interescapular izquierda.'},
+ q:[
+ {q:'¿Cómo es el soplo?', o:['Sistólico eyectivo de inicio tardío, puede prolongarse tras S2','Holosistólico','Diastólico','Continuo en maquinaria'], a:0, e:'La sangre tarda en llegar al istmo; el soplo empieza tarde y puede cruzar S2.'},
+ {q:'¿Dónde es máximo?', o:['Región interescapular izquierda','Ápex','BEI inferior','Supraclavicular derecho'], a:0, e:'Proyección del istmo aórtico.'},
+ {q:'¿Qué explica la diferencia de presión brazos–piernas?', o:['Obstrucción del istmo aórtico con gradiente','Ansiedad','Error de manguito','Estenosis pulmonar'], a:0, e:'La presión distal a la coartación es menor y el pulso femoral está atenuado y retrasado.'},
+ {q:'¿A qué se debe el click apical?', o:['Válvula aórtica bicúspide asociada','Estenosis pulmonar','Prolapso mitral','S4'], a:0, e:'La bicúspide es una asociación frecuente de la coartación.'},
+ {q:'¿Qué diagnóstico es más probable?', o:['Coartación de aorta','Hipertensión esencial','Estenosis subaórtica','Soplo inocente'], a:0, e:'HTA en MMSS, femorales débiles y soplo interescapular.'},
+ {q:'¿Qué estudio solicitarías?', o:['Ecocardiograma; angio-TC o RM para definir la anatomía','Solo control de PA','EEG','Ecografía renal como único estudio'], a:0, e:'El eco orienta; la imagen tomográfica o por RM define anatomía y colaterales.'},
+ {q:'¿Qué conducta corresponde?', o:['Derivación a cardiología para tratamiento intervencionista o quirúrgico','Antihipertensivo y alta','Restricción de sal como única medida','Ninguna'], a:0, e:'La coartación significativa requiere reparación; la HTA puede persistir y necesita seguimiento.'}
+ ]},
+{id:'c10', t:'Adolescente con soplo y click apical', dif:'Intermedio', snd:'ea_valv',
+ d:{Edad:'12 años', Motivo:'Evaluación predeportiva', Antecedentes:'Asintomático; padre con "válvula aórtica operada"', FC:'78 lpm', FR:'16 rpm', Sat:'99 %', Pulsos:'Normales', Perfusión:'Normal', Examen:'Frémito supraesternal. Click de eyección en ápex que no varía con la respiración.', Soplo:'Mesosistólico III/VI en foco aórtico, irradiado al cuello.'},
+ q:[
+ {q:'¿Qué tipo de soplo es?', o:['Mesosistólico eyectivo','Holosistólico','Protodiastólico','Continuo'], a:0, e:'Crescendo-decrescendo de eyección.'},
+ {q:'¿Hacia dónde irradia?', o:['Cuello y carótidas','Axila','Espalda','No irradia'], a:0, e:'Dirección del chorro aórtico.'},
+ {q:'¿Qué distingue el click aórtico del pulmonar?', o:['El aórtico se oye en ápex y no varía con la respiración; el pulmonar disminuye en inspiración','No se distinguen','El aórtico desaparece en inspiración','El pulmonar se oye en ápex'], a:0, e:'Diferencia semiológica clásica.'},
+ {q:'¿Qué diagnóstico es más probable?', o:['Estenosis aórtica valvular (probable bicúspide)','Soplo de flujo pulmonar','Estenosis supravalvular','CIV'], a:0, e:'Click, frémito supraesternal e irradiación al cuello; antecedente familiar.'},
+ {q:'¿Qué estudio solicitarías?', o:['Ecocardiograma Doppler (gradiente, morfología valvular, aorta ascendente)','Ninguno','Solo ECG','Radiografía'], a:0, e:'Cuantifica la gravedad y evalúa dilatación aórtica.'},
+ {q:'¿Qué conducta corresponde respecto del deporte?', o:['Definir recomendaciones según la gravedad confirmada por cardiología y guías vigentes','Permitir todo sin evaluación','Prohibir toda actividad física para siempre','Indicar betabloqueantes'], a:0, e:'Las recomendaciones de actividad dependen de la gravedad, los síntomas y la evaluación especializada.'}
+ ]},
+{id:'c11', t:'Preescolar con soplo continuo en el cuello', dif:'Básico', snd:'zumbido_venoso',
+ d:{Edad:'5 años', Motivo:'Soplo detectado al examinarlo sentado', Antecedentes:'Sano', FC:'88 lpm', FR:'20 rpm', Sat:'99 %', Pulsos:'Normales', Perfusión:'Normal', Examen:'Examen cardiovascular normal en decúbito.', Soplo:'Continuo II/VI supraclavicular derecho, más intenso en diástole; desaparece al acostarlo o al comprimir la yugular.'},
+ q:[
+ {q:'¿En qué momento del ciclo ocurre?', o:['Continuo con refuerzo diastólico','Solo sistólico','Solo diastólico','Holosistólico'], a:0, e:'El flujo venoso es continuo y aumenta en diástole.'},
+ {q:'¿Dónde se escucha?', o:['Supraclavicular / infraclavicular derecho','Interescapular','Ápex','BEI inferior'], a:0, e:'Confluencia yugular–subclavia.'},
+ {q:'¿Cuál es el mecanismo?', o:['Turbulencia venosa en la confluencia yugular–subclavia hacia la VCS','PCA','Fístula coronaria','Colaterales'], a:0, e:'Es un soplo venoso, no arterial.'},
+ {q:'¿Qué diagnóstico es más probable?', o:['Zumbido venoso (inocente)','PCA','Insuficiencia aórtica','Ventana aortopulmonar'], a:0, e:'Desaparece en supino y con compresión yugular: zumbido venoso.'},
+ {q:'¿Qué maniobra lo confirma?', o:['Comprimir la yugular, rotar la cabeza o acostar al niño','Valsalva','Cuclillas','Hiperextensión de hombros'], a:0, e:'Las maniobras que interrumpen el flujo venoso cervical lo abolen.'},
+ {q:'¿Qué conducta corresponde?', o:['Explicar su benignidad; no requiere estudios','Ecocardiograma urgente','Cirugía','Restricción deportiva'], a:0, e:'Soplo inocente con maniobras confirmatorias típicas.'}
+ ]}
+];
+
+/* ===== Banco de examen por niveles ===== */
+const EXAM = {
+ 1: {t:'Ruidos cardíacos normales', audio:[
+   {s:'normal_nino', q:'Escuchá en foco pulmonar. ¿Cómo se comporta S2?', o:['Desdoblamiento fisiológico (varía con la respiración)','Desdoblamiento fijo','S2 único','Desdoblamiento paradójico'], a:0, e:'S2 se separa en inspiración y se cierra en espiración.'},
+   {s:'cia_os', q:'Escuchá en foco pulmonar. ¿Cómo se comporta S2?', o:['Desdoblamiento amplio y fijo','Desdoblamiento fisiológico','S2 único','P2 ausente'], a:0, e:'El intervalo A2–P2 no cambia con la respiración: típico de CIA.'},
+   {s:'s3_fisio', q:'¿Qué ruido agregado se escucha?', o:['S3 (protodiastólico)','S4 (presistólico)','Click de eyección','Chasquido de apertura'], a:0, e:'Ruido grave poco después de S2.'},
+   {s:'s4', q:'¿Qué ruido agregado se escucha?', o:['S4 (presistólico)','S3','Click de eyección','Desdoblamiento de S1'], a:0, e:'Ruido grave inmediatamente antes de S1.'},
+   {s:'tga_ivs', q:'¿Cómo describirías S2?', o:['Único e intenso','Desdoblamiento fijo','Desdoblamiento fisiológico','P2 débil y tardío'], a:0, e:'Un solo componente, típico de la TGA.'},
+   {s:'ep_leve', q:'¿Qué ruido agregado aparece tras S1?', o:['Click de eyección','S4','S3','Desdoblamiento de S2'], a:0, e:'Ruido agudo y breve al comienzo de la eyección.'}
+  ], txt:[
+   {q:'S1 corresponde principalmente a:', o:['Cierre de las válvulas mitral y tricúspide','Cierre de las válvulas aórtica y pulmonar','Apertura de las semilunares','Contracción auricular'], a:0, e:'S1 marca el inicio de la sístole ventricular.'},
+   {q:'El desdoblamiento fisiológico de S2 aumenta en inspiración porque:', o:['Se retrasa P2 por mayor retorno venoso derecho y capacitancia pulmonar','Se adelanta P2','Se retrasa A2','Cae la presión aórtica'], a:0, e:'La eyección del VD se prolonga en inspiración.'},
+   {q:'Un soplo con frémito tiene, como mínimo, grado:', o:['IV/VI','II/VI','III/VI','VI/VI'], a:0, e:'El frémito define el grado IV en la escala de Levine.'},
+   {q:'¿Cuál de estos ruidos se considera patológico en pediatría?', o:['S4','S3 en un adolescente sano','Desdoblamiento fisiológico de S2','S1 normal'], a:0, e:'S4 indica disminución de la distensibilidad ventricular.'},
+   {q:'Para escuchar mejor S3 y S4 se usa:', o:['La campana, apoyada suavemente, en el ápex','El diafragma apretado en la base','Solo en la espalda','El diafragma en el cuello'], a:0, e:'Son ruidos de baja frecuencia.'}
+  ]},
+ 2: {t:'Soplos inocentes', pool:['still','flujo_pulmonar','pps_rn','zumbido_venoso','supraclavicular','civ_peq','ep_leve','cia_os'], txt:[
+   {q:'¿Qué soplo inocente es continuo?', o:['Zumbido venoso','Still','Flujo pulmonar','Supraclavicular'], a:0, e:'Es el único inocente continuo; desaparece en supino.'},
+   {q:'El soplo de Still se caracteriza por:', o:['Timbre musical/vibratorio, máximo entre BEI y ápex, más intenso en supino','Holosistólico agudo','Continuo','Irradiación al cuello'], a:0, e:'Descripción clásica.'},
+   {q:'¿Qué hallazgo excluye un soplo inocente?', o:['Soplo diastólico','Cambio con la posición','Grado II/VI','Niño asintomático'], a:0, e:'Los soplos diastólicos nunca son inocentes.'},
+   {q:'El soplo arterial supraclavicular disminuye con:', o:['Hiperextensión de los hombros','Supino','Valsalva','Inspiración'], a:0, e:'Maniobra característica.'},
+   {q:'¿Qué distingue el soplo de flujo pulmonar inocente de la CIA?', o:['S2 con desdoblamiento fisiológico normal','La localización en foco pulmonar','Su carácter eyectivo','La edad escolar'], a:0, e:'La CIA tiene desdoblamiento fijo.'},
+   {q:'El soplo de ramas pulmonares del lactante irradia típicamente a:', o:['Axilas y espalda','Cuello','Ápex','No irradia'], a:0, e:'Se oye a menudo mejor en axilas y espalda.'}
+  ]},
+ 3: {t:'Soplos patológicos frecuentes', pool:['civ_peq','civ_grande','cia_os','pca_peq','ep_leve','ea_valv','coa_nino','still'], txt:[
+   {q:'¿Por qué una CIV pequeña suele producir un soplo más intenso que una grande?', o:['Mayor gradiente de presión → chorro de mayor velocidad','Mayor volumen de cortocircuito','Menor frecuencia cardíaca','Por hipertensión pulmonar'], a:0, e:'La intensidad depende de la velocidad del chorro.'},
+   {q:'El soplo de la CIA se produce por:', o:['Hiperflujo a través de la válvula pulmonar','El flujo a través del defecto','Insuficiencia mitral','Estenosis aórtica'], a:0, e:'El gradiente interauricular es bajo.'},
+   {q:'El click de la estenosis pulmonar valvular:', o:['Disminuye en inspiración','Aumenta en inspiración','No varía','Solo se oye en ápex'], a:0, e:'El llenado del VD en inspiración preabre la válvula.'},
+   {q:'El soplo de la PCA en un niño mayor es máximo:', o:['Alrededor de S2, en región infraclavicular izquierda','En el ápex en diástole tardía','En el BEI inferior, holosistólico','En el cuello'], a:0, e:'El gradiente aorta–pulmonar es máximo cerca de S2.'},
+   {q:'La estenosis aórtica supravalvular irradia preferentemente a:', o:['Carótida derecha','Axila izquierda','Espalda','Ápex'], a:0, e:'Efecto Coanda; asociación con Williams.'},
+   {q:'En la coartación del niño mayor, el soplo es más audible en:', o:['Región interescapular izquierda','BEI inferior','Ápex','Supraclavicular derecho'], a:0, e:'Proyección del istmo aórtico.'}
+  ]},
+ 4: {t:'Diagnóstico diferencial de cardiopatías', pool:['tof','canal_av','im','it','em','truncus','tga_civ','civ_eisen','ea_supra','ea_sub','ep_severa','pca_prem','ap_civ'], txt:[
+   {q:'En la tetralogía de Fallot, a mayor obstrucción del tracto de salida:', o:['Soplo más corto y suave, más cianosis','Soplo más intenso','Aparece soplo continuo','S2 desdoblado'], a:0, e:'Más sangre se desvía por la CIV hacia la aorta.'},
+   {q:'¿Qué cardiopatía puede no tener soplo significativo?', o:['TGA con septo intacto','CIV pequeña','EP valvular','PCA pequeña'], a:0, e:'Sin gradiente de alta velocidad no hay turbulencia.'},
+   {q:'El signo de Rivero-Carvallo corresponde a:', o:['Aumento inspiratorio del soplo de insuficiencia tricuspídea','Disminución inspiratoria del click pulmonar','Desdoblamiento fijo','Soplo de Graham Steell'], a:0, e:'Soplos derechos aumentan con la inspiración.'},
+   {q:'En la CIV con síndrome de Eisenmenger, el soplo de la CIV:', o:['Se acorta o desaparece; P2 se vuelve muy intenso','Se vuelve más intenso','Se vuelve continuo','No cambia'], a:0, e:'Las presiones se igualan y el cortocircuito disminuye.'},
+   {q:'¿Qué hallazgo es típico del tronco arterioso?', o:['S2 único, click de eyección y pulsos saltones','S2 fijo','Soplo continuo en espalda siempre','Pulsos femorales ausentes'], a:0, e:'Válvula truncal única y fuga diastólica a las pulmonares.'},
+   {q:'La estenosis subaórtica se diferencia de la valvular por:', o:['Ausencia de click de eyección y frecuente insuficiencia aórtica','Irradiación a la axila','Ser diastólica','S2 único'], a:0, e:'La obstrucción no es valvular.'},
+   {q:'En la atresia pulmonar con CIV, los soplos continuos en la espalda sugieren:', o:['Colaterales aortopulmonares mayores (MAPCAs)','Zumbido venoso','Insuficiencia mitral','Coartación'], a:0, e:'Aportan flujo pulmonar desde la aorta.'}
+  ]},
+ 5: {t:'Casos complejos neonatales y de cardiología infantil', cases:true}
+};
+
+/* ===== Motor de síntesis educativa =====
+   Genera ciclos cardíacos sintéticos a partir de parámetros temporales y acústicos.
+   Modelo simplificado: ruidos = sinusoides amortiguadas; soplos = ruido filtrado o tono armónico con envolvente. */
+const Synth = (() => {
+  const SR = 22050;
+  const TAU = Math.PI * 2;
+  function prng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function bandpass(x, f, Q){
+    const w = TAU * f / SR, al = Math.sin(w) / (2 * Q), c = Math.cos(w);
+    const a0 = 1 + al, b0 = al / a0, b2 = -al / a0, a1 = -2 * c / a0, a2 = (1 - al) / a0;
+    const y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++){ const v = b0 * x[i] + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; }
+    return y;
+  }
+  function lowpass(x, f){ const a = 1 - Math.exp(-TAU * f / SR); const y = new Float32Array(x.length); let v = 0; for (let i = 0; i < x.length; i++){ v += a * (x[i] - v); y[i] = v; } return y; }
+  function white(n, r){ const x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = r() * 2 - 1; return x; }
+  function normRms(x){ let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; const k = 1 / Math.sqrt(s / x.length || 1); for (let i = 0; i < x.length; i++) x[i] *= k; return x; }
+  function normMax(x){ let m = 0; for (let i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i])); const k = 1 / (m || 1); for (let i = 0; i < x.length; i++) x[i] *= k; return x; }
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+  // Pesos por foco (simplificación educativa basada en la proyección habitual de cada componente)
+  const WS1 = {ao:.55,pu:.6,erb:.75,tr:1,mi:1,ax:.45,ic:.35,cu:.2,do:.25};
+  const WA2 = {ao:1,pu:.9,erb:.85,tr:.6,mi:.55,ax:.3,ic:.55,cu:.35,do:.3};
+  const WP2 = {ao:.3,pu:1,erb:.7,tr:.35,mi:.15,ax:.1,ic:.5,cu:.05,do:.15};
+  const WCA = {ao:.9,pu:.55,erb:.7,tr:.6,mi:1,ax:.4,ic:.35,cu:.4,do:.2};
+  const WCP = {ao:.45,pu:1,erb:.8,tr:.4,mi:.25,ax:.2,ic:.6,cu:.1,do:.2};
+  const WS3 = {ao:.15,pu:.2,erb:.45,tr:.8,mi:1,ax:.5,ic:.1,cu:.05,do:.15};
+  const GR = [0,.03,.065,.12,.19,.27,.36];   // amplitud relativa por grado de Levine
+  const S1C = [[55,1],[95,.75],[150,.45]], S2C = [[75,.85],[140,.8],[230,.5]], CLK = [[330,1],[560,.6]], S3C = [[55,1],[85,.6],[130,.3]];
+
+  function timing(hr){ const RR = 60 / hr; const Ts = Math.min(.36, .16 + .17 * RR); return {RR, Ts, Td: RR - Ts}; }
+  function respRate(hr){ return hr >= 130 ? 40 : hr >= 100 ? 30 : 20; }
+  function mType(m){ if (m.shape === 'hum' || m.shape === 'cont') return 'cont'; if (m.from >= 1) return 'diast'; if (m.to > 1.3) return 'cont'; return 'sist'; }
+
+  function shape(m, p){
+    const {from, to} = m;
+    if (p < from || p > to) return 0;
+    switch (m.shape){
+      case 'diamond': { const pk = m.pk ?? (from + to) / 2; const v = p < pk ? (p - from) / (pk - from) : (to - p) / (to - pk); return Math.pow(Math.max(0, v), .9); }
+      case 'plateau': return Math.min(1, (p - from) / .05, (to - p) / .05);
+      case 'decresc': return Math.min(1, (p - from) / .03) * Math.pow((to - p) / (to - from), 1.3);
+      case 'cresc':   return Math.pow((p - from) / (to - from), 1.6) * Math.min(1, (to - p) / .02);
+      case 'cont': { const pk = m.pk ?? 1; const v = p < pk ? .25 + .75 * Math.pow((p - from) / (pk - from), 1.2) : Math.pow((to - p) / (to - pk), 1.1); return v * Math.min(1, (p - from) / .05); }
+      case 'hum': { const d = m.dacc ?? 1.5; return (1 + (d - 1) * ss(.95, 1.2, p) * (1 - ss(1.85, 2, p))) / d; }
+      case 'custom': return Math.max(0, Math.min(1, m.fn(p)));
+    }
+    return 0;
+  }
+
+  function addTone(arr, len, t0, comps, tau, amp, dur){
+    if (amp <= 0) return;
+    const i0 = Math.round(t0 * SR), n = Math.round(dur * SR);
+    for (let j = 0; j < n; j++){
+      const tt = j / SR, env = (1 - Math.exp(-tt / .0025)) * Math.exp(-tt / tau);
+      let v = 0; for (const c of comps) v += c[1] * Math.sin(TAU * c[0] * tt);
+      arr[((i0 + j) % len + len) % len] += amp * env * v;
+    }
+  }
+
+  function render(snd, st){
+    const hr = st.hr || snd.hr, {RR, Ts, Td} = timing(hr);
+    const bpb = Math.max(2, Math.round(hr / respRate(hr))), nB = bpb * 2, dur = nB * RR, len = Math.round(dur * SR);
+    const breath = bpb * RR, F = st.focus || snd.foco || 'mi', r = prng(11);
+    const hs = new Float32Array(len), mS = new Float32Array(len), mD = new Float32Array(len), mC = new Float32Array(len);
+    const s2 = Object.assign({mode:'fisio', a2:1, p2:1}, snd.s2 || {});
+    const neo = hr >= 130, beats = [];
+    const MA = .75, POS = st.pos || snd.pos || 'supino';
+    const p2w = WP2[F] + (s2.p2 > 1 ? (s2.p2 - 1) * .3 : 0);
+    const tp = p => p <= 1 ? p * Ts : Ts + (p - 1) * Td;
+    for (let k = 0; k < nB; k++){
+      const t = k * RR, ph = ((t + Ts) % breath) / breath;
+      const ri = st.resp ? (ph < .45 ? Math.sin(Math.PI * ph / .45) : 0) : 0;   // 0 espiración → 1 inspiración máxima
+      let split;
+      switch (s2.mode){
+        case 'fijo': split = .055; break;
+        case 'amplio': split = .05 + .025 * ri; break;
+        case 'estrecho': split = .012; break;
+        case 'unico': split = 0; break;
+        default: split = neo ? .008 + .022 * ri : .012 + .038 * ri;
+      }
+      const ev = {t, a2: t + Ts, p2: s2.mode === 'unico' ? null : t + Ts + split, ri, split};
+      addTone(hs, len, t, S1C, .022, MA * (snd.s1 ?? 1) * WS1[F], .1);
+      addTone(hs, len, t + .02, S1C, .02, MA * .5 * (snd.s1 ?? 1) * WS1[F], .09);
+      addTone(hs, len, t + Ts, S2C, .014, MA * s2.a2 * WA2[F], .065);
+      if (s2.mode !== 'unico') addTone(hs, len, t + Ts + split, S2C, .014, MA * .75 * s2.p2 * p2w, .065);
+      else if (s2.p2 > 1) addTone(hs, len, t + Ts + .004, S2C, .014, MA * .75 * s2.p2 * p2w, .065);
+      if (snd.click){ const c = snd.click, w = c.k === 'ao' ? WCA[F] : WCP[F]; const a = c.a * (c.rv ? 1 - .75 * ri : 1); ev.click = t + c.t; addTone(hs, len, t + c.t, CLK, .006, MA * 1.1 * a * w, .03); }
+      if (snd.s3){ const d = Math.min(.15, .42 * Td); ev.s3 = t + Ts + d; addTone(hs, len, ev.s3, S3C, .03, MA * snd.s3 * WS3[F], .1); }
+      if (snd.s4){ ev.s4 = t + RR - .085; addTone(hs, len, ev.s4, S3C, .025, MA * snd.s4 * WS3[F], .09); }
+      beats.push(ev);
+    }
+    // Soplos
+    const ms = snd.m || [];
+    const base = ms.length ? ms[0].grade : 0;
+    const gRatio = st.grade && base ? GR[st.grade] / GR[base] : 1;
+    ms.forEach((m, mi) => {
+      const rr = prng(31 + mi * 17);
+      let src;
+      if (m.tex === 'musical'){
+        src = new Float32Array(len); let ph = 0;
+        for (let i = 0; i < len; i++){ const tt = i / SR; ph += TAU * m.f * (1 + .012 * Math.sin(TAU * 5.5 * tt)) / SR; src[i] = Math.sin(ph) + .55 * Math.sin(2 * ph) + .25 * Math.sin(3 * ph) + .12 * Math.sin(4 * ph); }
+        normRms(src); const nz = normRms(bandpass(white(len, rr), m.f * 2, 1)); for (let i = 0; i < len; i++) src[i] = src[i] * .9 + nz[i] * .18;
+      } else {
+        const q = m.q ?? 1.1; src = normRms(bandpass(bandpass(white(len, rr), m.f, q), m.f, q));
+      }
+      const depth = {aspero:.45, maquinaria:.8, retumbo:.6}[m.tex] || 0;
+      if (depth){ const rate = {aspero:45, maquinaria:26, retumbo:22}[m.tex]; const mod = normMax(lowpass(lowpass(white(len, rr), rate), rate)); for (let i = 0; i < len; i++) src[i] *= (1 + depth * mod[i]) / (1 + depth * .5); }
+      const posF = POS === 'sentado' ? (m.sent ?? 1) : (m.sup ?? 1);
+      const manF = m.man && m.man[st.man] != null ? m.man[st.man] : 1;
+      const g = GR[m.grade] * gRatio * (m.foci ? m.foci[F] : 1) * posF * manF;
+      const dst = {sist: mS, diast: mD, cont: mC}[mType(m)];
+      if (g <= 0) return;
+      beats.forEach(ev => {
+        const rf = 1 + ((m.insp ?? 1) - 1) * ev.ri, fb = g * rf * (.94 + .12 * r());
+        const i0 = Math.round((ev.t + tp(m.from)) * SR), i1 = Math.round((ev.t + tp(m.to)) * SR);
+        for (let j = i0; j < i1; j++){
+          const tt = j / SR - ev.t, p = tt <= Ts ? tt / Ts : 1 + (tt - Ts) / Td;
+          const e = shape(m, p); if (e <= 0) continue;
+          const idx = j % len; dst[idx] += src[idx] * e * fb;
+        }
+      });
+    });
+    const data = new Float32Array(len); let peak = 0;
+    for (let i = 0; i < len; i++){ data[i] = hs[i] + mS[i] + mD[i] + mC[i]; peak = Math.max(peak, Math.abs(data[i])); }
+    const vol = st.vol ?? 1, lim = peak > .92 ? .92 / peak : 1;
+    for (let i = 0; i < len; i++) data[i] *= lim * vol;
+    return {SR, data, hs, mS, mD, mC, lim, dur, RR, Ts, Td, beats, nB, breath, len, hr};
+  }
+  return {render, timing, SR, mType, GR};
+})();
+
+{
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const LEV = ['—','I','II','III','IV','V','VI'];
+const CAT = {normal:'Normal / ruidos', inocente:'Inocente', patologico:'Patológico'};
+const LESN = Object.fromEntries(LES.map(l => [l.id, l.t]));
+
+/* ---------- Paleta resuelta (light-dark) ---------- */
+const probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
+let palC = null, palT = 0;
+function pal(){
+  const now = performance.now(); if (palC && now - palT < 800) return palC;
+  const g = n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color; };
+  palC = {ink:g('--ink'), mut:g('--mut'), sist:g('--sist'), diast:g('--diast'), cont:g('--cont'), grid:g('--grid'), grid2:g('--grid2'), bg:g('--bg'), bg2:g('--bg2'), bg3:g('--bg3'), acc:g('--acc'), ok:g('--ok'), bad:g('--bad'), line:g('--line')};
+  palT = now; return palC;
+}
+const alpha = (c, a) => c.replace('rgb(', 'rgba(').replace(')', `,${a})`);
+
+/* ---------- Progreso local ---------- */
+const Store = {
+  k:'cardioausculta.v1', d:{},
+  load(){ try { this.d = JSON.parse(localStorage.getItem(this.k)) || {}; } catch (e) { this.d = {}; } this.d.heard = this.d.heard || {}; this.d.exams = this.d.exams || []; this.d.cases = this.d.cases || {}; this.d.ino = this.d.ino || {ok:0, n:0}; },
+  save(){ try { localStorage.setItem(this.k, JSON.stringify(this.d)); } catch (e) {} },
+  heard(id){ if (SOUND[id] && !this.d.heard[id]){ this.d.heard[id] = Date.now(); this.save(); } }
+};
+Store.load();
+
+/* ---------- Audio ---------- */
+const AC = {ctx:null, cur:null, get(){ if (!this.ctx){ const C = window.AudioContext || window.webkitAudioContext; this.ctx = new C(); } return this.ctx; }};
+
+function columns(r, t0, t1, W){
+  const n = r.len, sr = r.SR, out = new Array(W);
+  for (let x = 0; x < W; x++){
+    let a = Math.floor((t0 + (t1 - t0) * x / W) * sr), b = Math.floor((t0 + (t1 - t0) * (x + 1) / W) * sr); if (b <= a) b = a + 1;
+    let mn = 0, mx = 0, h = 0, s = 0, d = 0, c = 0;
+    for (let i = a; i < b; i++){
+      const j = ((i % n) + n) % n, v = r.data[j];
+      if (v < mn) mn = v; if (v > mx) mx = v;
+      const ah = Math.abs(r.hs[j]), as = Math.abs(r.mS[j]), ad = Math.abs(r.mD[j]), acn = Math.abs(r.mC[j]);
+      if (ah > h) h = ah; if (as > s) s = as; if (ad > d) d = ad; if (acn > c) c = acn;
+    }
+    const m = Math.max(s, d, c);
+    out[x] = [mn, mx, m > h * .7 && m > .004 ? (m === s ? 'sist' : m === d ? 'diast' : 'cont') : 'ink'];
+  }
+  return out;
+}
+function paper(g, W, H, P, step){
+  g.fillStyle = P.bg; g.fillRect(0, 0, W, H);
+  g.lineWidth = 1;
+  for (let x = 0; x < W; x += step){ g.strokeStyle = (Math.round(x / step) % 5) ? P.grid : P.grid2; g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); }
+  for (let y = 0; y < H; y += step){ g.strokeStyle = (Math.round(y / step) % 5) ? P.grid : P.grid2; g.beginPath(); g.moveTo(0, y + .5); g.lineTo(W, y + .5); g.stroke(); }
+}
+function wave(g, cols, x0, y0, H, k, P){
+  for (let x = 0; x < cols.length; x++){
+    const [mn, mx, key] = cols[x]; g.strokeStyle = P[key]; g.beginPath();
+    g.moveTo(x0 + x + .5, y0 - mx * k); g.lineTo(x0 + x + .5, y0 - mn * k + 1); g.stroke();
+  }
+}
+
+const ALLCTL = ['hr','grade','focus','pos','man','resp','vol'];
+class Player {
+  constructor(el, o = {}){
+    this.el = el; this.o = o; this.ctl = o.ctl || ALLCTL; this.compact = !!o.compact;
+    this.st = {resp:true, man:'ninguna', vol:1}; this.playing = false;
+    const has = k => this.ctl.includes(k);
+    el.innerHTML = `<div class="pl ${this.compact ? 'compact' : ''}">
+      <div class="pl-top"><div><span class="pl-name"></span> <span class="badge pl-cat"></span></div><span class="pl-resp" ${has('resp') ? '' : 'hidden'}><i><b></b></i><span>Espiración</span></span></div>
+      ${this.compact ? '' : '<div class="fig pl-zoom"><canvas></canvas></div>'}
+      <div class="fig pl-trace"><canvas></canvas></div>
+      <div class="pl-ctl">
+        <button class="btn pri play">Reproducir</button>
+        ${has('focus') ? '<label class="ctl keep">Foco <select class="f"></select></label>' : ''}
+        ${has('hr') ? '<label class="ctl">FC <input type="range" class="hr" min="50" max="200" step="5"><output></output></label>' : ''}
+        ${has('grade') ? '<label class="ctl">Intensidad <input type="range" class="gr" min="1" max="6" step="1"><output></output></label>' : ''}
+        ${has('pos') ? '<div class="seg pos" role="group" aria-label="Posición"><button data-v="supino">Supino</button><button data-v="sentado">Sentado</button></div>' : ''}
+        ${has('man') ? '<label class="ctl">Maniobra <select class="man"><option value="ninguna">Ninguna</option><option value="yugular">Compresión yugular / rotar cabeza</option><option value="hiperext">Hiperextensión de hombros</option></select></label>' : ''}
+        ${has('resp') ? '<label class="chk"><input type="checkbox" class="rs" checked> Respiración</label>' : ''}
+        ${has('vol') ? '<label class="ctl">Volumen <input type="range" class="vol" min="0" max="3" step="0.1" value="1"></label>' : ''}
+        ${o.extra || ''}
+      </div>
+      ${o.note === false ? '' : '<p class="synth-note">Sonido sintético educativo, no es una grabación clínica. Usá auriculares: S3, S4 y los retumbos son graves y no se reproducen en altavoces pequeños.</p>'}
+    </div>`;
+    const q = s => $(s, el);
+    this.bPlay = q('.play'); this.bPlay.onclick = () => this.playing ? this.stop() : this.start();
+    this.cvZ = q('.pl-zoom canvas'); this.cvT = q('.pl-trace canvas');
+    this.sF = q('select.f');
+    if (this.sF){ this.sF.innerHTML = FOCUS_ORDER.map(f => `<option value="${f}">${FOCI[f].n}</option>`).join(''); this.sF.onchange = () => this.setFocus(this.sF.value); }
+    this.iHR = q('.hr'); if (this.iHR){ this.iHR.oninput = () => this.iHR.nextElementSibling.textContent = this.iHR.value + ' lpm'; this.iHR.onchange = () => { this.st.hr = +this.iHR.value; this.rerender(); }; }
+    this.iGR = q('.gr'); if (this.iGR){ this.iGR.oninput = () => this.iGR.nextElementSibling.textContent = LEV[this.iGR.value] + '/VI'; this.iGR.onchange = () => { this.st.grade = +this.iGR.value; this.rerender(); }; }
+    $$('.pos button', el).forEach(b => b.onclick = () => { this.st.pos = b.dataset.v; this.syncCtl(); this.rerender(); });
+    this.sM = q('.man'); if (this.sM) this.sM.onchange = () => { this.st.man = this.sM.value; this.rerender(); };
+    this.cR = q('.rs'); if (this.cR) this.cR.onchange = () => { this.st.resp = this.cR.checked; this.rerender(); };
+    this.iV = q('.vol'); if (this.iV) this.iV.oninput = () => { this.st.vol = +this.iV.value; if (this.gain) this.gain.gain.value = this.st.vol; };
+    this.ro = new ResizeObserver(() => this.resize()); [this.cvZ, this.cvT].forEach(c => c && this.ro.observe(c.parentElement));
+    if (o.sound) this.load(o.sound);
+  }
+  load(snd, keep){
+    if (typeof snd === 'string') snd = SOUND[snd];
+    const was = this.playing;
+    this.snd = snd;
+    Object.assign(this.st, {hr: snd.hr, grade: snd.m && snd.m.length ? snd.m[0].grade : null, focus: this.o.focus || snd.foco || 'mi', pos: snd.pos || 'supino', man:'ninguna'});
+    $('.pl-name', this.el).textContent = snd.n;
+    const cb = $('.pl-cat', this.el); cb.textContent = CAT[snd.cat]; cb.className = 'badge pl-cat ' + snd.cat;
+    this.syncCtl(); this.rerender(keep && was);
+  }
+  syncCtl(){
+    const s = this.st;
+    if (this.sF) this.sF.value = s.focus;
+    if (this.iHR){ this.iHR.value = s.hr; this.iHR.nextElementSibling.textContent = s.hr + ' lpm'; }
+    if (this.iGR){ this.iGR.disabled = !s.grade; this.iGR.value = s.grade || 1; this.iGR.nextElementSibling.textContent = s.grade ? LEV[s.grade] + '/VI' : 'sin soplo'; }
+    $$('.pos button', this.el).forEach(b => b.classList.toggle('on', b.dataset.v === s.pos));
+    if (this.sM) this.sM.value = s.man;
+  }
+  setFocus(f){ this.st.focus = f; if (this.sF) this.sF.value = f; this.rerender(); if (this.o.onFocus) this.o.onFocus(f); }
+  rerender(forcePlay){
+    this.r = Synth.render(this.snd, this.st);
+    this.resize(true);
+    if (this.playing || forcePlay) this.start(); else this.draw();
+    if (this.o.onRender) this.o.onRender(this);
+  }
+  resize(){
+    if (!this.r) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    [this.cvZ, this.cvT].forEach(c => { if (!c) return; const w = Math.max(50, Math.round(c.parentElement.clientWidth * dpr)), h = Math.max(30, Math.round(c.parentElement.clientHeight * dpr)); if (c.width !== w || c.height !== h){ c.width = w; c.height = h; } });
+    this.dpr = dpr; this.cacheTrace(); this.draw();
+  }
+  cacheTrace(){
+    const c = this.cvT, r = this.r; if (!c || !c.width) return;
+    const W = c.width, H = c.height, P = pal();
+    const off = this.off || (this.off = document.createElement('canvas')); off.width = W; off.height = H;
+    const g = off.getContext('2d'); paper(g, W, H, P, Math.round(8 * this.dpr));
+    const xt = t => t / r.dur * W;
+    g.fillStyle = alpha(P.ink, .05); r.beats.forEach(b => g.fillRect(xt(b.t), 0, xt(b.a2) - xt(b.t), H));
+    if (this.st.resp){ g.fillStyle = alpha(P.diast, .55); for (let n = 0; n <= 2; n++){ const a = n * r.breath - r.Ts; g.fillRect(xt(Math.max(0, a)), 0, xt(a + .45 * r.breath) - xt(Math.max(0, a)), 4 * this.dpr); } }
+    let pk = .25; for (let i = 0; i < r.len; i++) pk = Math.max(pk, Math.abs(r.data[i]));
+    this.pk = pk; g.lineWidth = Math.max(1, this.dpr * .9);
+    wave(g, columns(r, 0, r.dur, W), 0, H / 2 + 2 * this.dpr, H, (H * .44) / pk, P);
+  }
+  pos(){
+    if (!this.playing || !AC.ctx) return 0;
+    const d = this.r.dur, t = AC.ctx.currentTime - this.t0 - (AC.ctx.outputLatency || 0);
+    return ((t % d) + d) % d;
+  }
+  start(){
+    const ctx = AC.get(); if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (AC.cur && AC.cur !== this) AC.cur.stop();
+    this.kill();
+    const b = ctx.createBuffer(1, this.r.len, this.r.SR); b.getChannelData(0).set(this.r.data);
+    const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
+    const gn = ctx.createGain(); gn.gain.value = this.st.vol;
+    src.connect(gn).connect(ctx.destination); src.start();
+    this.src = src; this.gain = gn; this.t0 = ctx.currentTime; this.playing = true; AC.cur = this;
+    this.bPlay.textContent = 'Detener'; Store.heard(this.snd.id);
+    if (this.o.onPlay) this.o.onPlay(this);
+  }
+  kill(){ if (this.src){ try { this.src.stop(); } catch (e) {} this.src.disconnect(); this.src = null; } }
+  stop(){ this.kill(); this.playing = false; if (AC.cur === this) AC.cur = null; this.bPlay.textContent = 'Reproducir'; this.draw(); }
+  draw(){
+    if (!this.r) return;
+    const P = pal(), r = this.r, p = this.pos();
+    const c = this.cvT;
+    if (c && this.off && c.width){ const g = c.getContext('2d'); g.drawImage(this.off, 0, 0); if (this.playing){ const x = p / r.dur * c.width; g.fillStyle = P.acc; g.fillRect(x - this.dpr, 0, 2 * this.dpr, c.height); } }
+    const bi = Math.floor(p / r.RR) % r.nB, ev = r.beats[bi];
+    const ri = $('.pl-resp', this.el);
+    if (ri && !ri.hidden){ const v = this.st.resp ? ev.ri : 0; ri.querySelector('b').style.width = (v * 100) + '%'; ri.querySelector('span').textContent = !this.st.resp ? 'Apnea (sin variación)' : v > .15 ? 'Inspiración' : 'Espiración'; }
+    if (this.cvZ && this.cvZ.width) this.drawZoom(P, r, bi, p);
+    if (this.o.onFrame) this.o.onFrame(this, bi, p);
+  }
+  drawZoom(P, r, bi, p){
+    const c = this.cvZ, g = c.getContext('2d'), W = c.width, H = c.height, d = this.dpr, ev = r.beats[bi];
+    const pre = .1, t0 = ev.t - pre, t1 = t0 + r.RR, xt = t => (t - t0) / (t1 - t0) * W;
+    paper(g, W, H, P, Math.round(10 * d));
+    g.fillStyle = alpha(P.ink, .06); g.fillRect(xt(ev.t), 0, xt(ev.a2) - xt(ev.t), H);
+    const mid = H * .5, k = H * .36 / this.pk;
+    g.lineWidth = Math.max(1, d); wave(g, columns(r, t0, t1, W), 0, mid, H, k, P);
+    g.font = `600 ${12 * d}px Inter, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top';
+    const lab = (t, s, col) => { const x = xt(t); if (x < 8 * d || x > W - 8 * d) return; g.fillStyle = col || P.ink; g.fillText(s, x, 6 * d); g.fillStyle = alpha(P.ink, .25); g.fillRect(x - .5, 22 * d, 1, 8 * d); };
+    lab(ev.t, 'S1');
+    if (ev.p2 && ev.split >= .02){ lab(ev.a2, 'A2'); lab(ev.p2 + .01, 'P2'); } else lab(ev.a2, 'S2');
+    if (ev.click) lab(ev.click, 'C', P.mut);
+    if (ev.s3) lab(ev.s3, 'S3', P.mut);
+    if (this.snd.s4) lab(ev.t - .085, 'S4', P.mut);
+    (this.snd.m || []).forEach((m, i) => {
+      const tp = q => q <= 1 ? q * r.Ts : r.Ts + (q - 1) * r.Td;
+      const ty = Synth.mType(m), y = H - (16 + i * 7) * d;
+      g.fillStyle = P[ty]; g.fillRect(xt(ev.t + tp(m.from)), y, xt(ev.t + tp(m.to)) - xt(ev.t + tp(m.from)), 4 * d);
+    });
+    g.fillStyle = P.mut; g.textBaseline = 'bottom'; g.font = `500 ${11.5 * d}px Inter, system-ui, sans-serif`;
+    g.fillText('Sístole', (xt(ev.t) + xt(ev.a2)) / 2, H - 22 * d - ((this.snd.m || []).length) * 7 * d + 6 * d);
+    g.fillText('Diástole', (xt(ev.a2) + W) / 2, H - 22 * d - ((this.snd.m || []).length) * 7 * d + 6 * d);
+    if (this.playing){ const x = xt(p) ; if (x >= 0 && x <= W){ g.fillStyle = P.acc; g.fillRect(x - d, 0, 2 * d, H); } }
+  }
+}
+(function tick(){ if (AC.cur && AC.cur.playing) AC.cur.draw(); requestAnimationFrame(tick); })();
+
+/* ---------- Dock (reproductor inferior) ---------- */
+const dock = $('#dock');
+const dockPl = new Player($('#dockPl'), {compact:true, ctl:['focus','vol'], note:false, extra:'<a class="btn" id="dockOpen" href="#simulador">Abrir en simulador</a>'});
+let dockId = null;
+function openDock(id){ dockId = id; dock.classList.add('on'); document.body.style.setProperty('--dockh', (dock.offsetHeight + 8) + 'px'); dockPl.load(id); dockPl.start(); requestAnimationFrame(() => document.body.style.setProperty('--dockh', (dock.offsetHeight + 8) + 'px')); }
+$('#dockX').onclick = () => { dockPl.stop(); dock.classList.remove('on'); document.body.style.setProperty('--dockh', '0px'); };
+$('#dockOpen').onclick = e => { pendingSim = dockId; if (location.hash === '#simulador'){ e.preventDefault(); route(); } };
+document.addEventListener('click', e => { const b = e.target.closest('.listen'); if (b){ e.preventDefault(); openDock(b.dataset.snd); } });
+
+/* ---------- Simulador ---------- */
+let pendingSim = null, simPl = null, plA = null, plB = null, abTimer = null;
+function groups(){
+  const gs = [{t:'Ruidos normales y agregados', ids: SOUNDS.filter(s => s.cat === 'normal' || s.les === 'fund').map(s => s.id)},
+              {t:'Soplos inocentes', ids: SOUNDS.filter(s => s.cat === 'inocente').map(s => s.id)}];
+  LES.forEach(l => { const ids = SOUNDS.filter(s => s.les === l.id).map(s => s.id); if (ids.length) gs.push({t:l.t, ids}); });
+  return gs;
+}
+function optionsHTML(){ return groups().map(g => `<optgroup label="${esc(g.t)}">${g.ids.map(id => `<option value="${id}">${esc(SOUND[id].n)}</option>`).join('')}</optgroup>`).join(''); }
+function fichaHTML(s){
+  const c = s.car, rows = [['Momento', c.momento], ['Foco máximo', c.foco], ['Irradiación', c.irr], ['Intensidad', c.int], ['Tono', c.tono], ['Configuración / timbre', c.forma], ['S2', c.s2], ['Claves', c.extra]];
+  const les = s.les && s.les !== 'fund' ? `<a href="#les-${s.les}">Ver ${esc(LESN[s.les])} en el módulo 3</a> · ` : s.cat === 'inocente' ? '<a href="#inocentes">Ver módulo de soplos inocentes</a> · ' : '<a href="#fundamentos">Ver fundamentos</a> · ';
+  return `<div class="card"><table class="kv">${rows.map(r => `<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>
+   <p class="note" style="margin:0">${les}<a href="#mapa" data-map="${s.id}">Ver en el mapa de focos</a></p></div>`;
+}
+function initSim(){
+  const gs = groups();
+  const draw = q => { q = (q || '').toLowerCase().trim();
+    $('#liblist').innerHTML = gs.map(g => { const ids = g.ids.filter(id => !q || (SOUND[id].n + ' ' + g.t).toLowerCase().includes(q)); return ids.length ? `<h4>${esc(g.t)}</h4>` + ids.map(id => `<button data-id="${id}" class="${simPl && simPl.snd.id === id ? 'on' : ''}"><i class="dot d-${SOUND[id].tipo}"></i>${esc(SOUND[id].n)}</button>`).join('') : ''; }).join('') || '<p class="note">Sin resultados.</p>'; };
+  simPl = new Player($('#simPlayer'), {sound:'normal_nino', onRender: p => { $('#simFicha').innerHTML = fichaHTML(p.snd); $$('#liblist button').forEach(b => b.classList.toggle('on', b.dataset.id === p.snd.id)); }});
+  draw();
+  $('#libq').oninput = e => draw(e.target.value);
+  $('#liblist').onclick = e => { const b = e.target.closest('button'); if (b) simPl.load(b.dataset.id, true); };
+  const opts = optionsHTML(); $('#cmpA').innerHTML = opts; $('#cmpB').innerHTML = opts;
+  $('#cmpA').value = 'still'; $('#cmpB').value = 'civ_peq';
+  plA = new Player($('#plA'), {compact:true, sound:'still', ctl:['focus','resp','vol'], note:false});
+  plB = new Player($('#plB'), {compact:true, sound:'civ_peq', ctl:['focus','resp','vol'], note:false});
+  $('#cmpA').onchange = e => plA.load(e.target.value, true); $('#cmpB').onchange = e => plB.load(e.target.value, true);
+  $('#abPreset').onchange = e => { if (!e.target.value) return; const [a, b] = e.target.value.split('|'); $('#cmpA').value = a; $('#cmpB').value = b; plA.load(a); plB.load(b); e.target.value = ''; };
+  $('#abAuto').onclick = () => abTimer ? stopAB() : startAB();
+}
+function startAB(){
+  let cur = plA; cur.start(); $('#abAuto').textContent = 'Detener alternancia';
+  const step = () => { const d = Math.max(4, cur.r.dur * (cur.r.dur < 5 ? 2 : 1)); abTimer = setTimeout(() => { cur = cur === plA ? plB : plA; cur.start(); step(); }, d * 1000); };
+  step();
+}
+function stopAB(){ clearTimeout(abTimer); abTimer = null; $('#abAuto').textContent = 'Alternar A/B automáticamente'; if (plA) plA.stop(); if (plB) plB.stop(); }
+document.addEventListener('click', e => { const a = e.target.closest('[data-map]'); if (a) pendingMap = a.dataset.map; });
+
+/* ---------- Fundamentos + Wiggers ---------- */
+let wigPl = null;
+function wigDraw(pl, bi, p){
+  const c = $('#wigC'); if (!c || !c.parentElement.clientWidth) return;
+  const d = Math.min(2, devicePixelRatio || 1), W = Math.round(c.parentElement.clientWidth * d), H = Math.round(c.parentElement.clientHeight * d);
+  if (c.width !== W || c.height !== H){ c.width = W; c.height = H; }
+  const g = c.getContext('2d'), P = pal(), r = pl.r, ev = r.beats[bi], RR = r.RR, Ts = r.Ts;
+  const ivc = .18 * Ts, ivr = .25 * Ts, gs = (t, m, s) => Math.exp(-((t - m) ** 2) / (2 * s * s));
+  const ssf = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const dia = u => 76 + 28 * Math.exp(-u * 1.7 / (RR - Ts));
+  const A0 = dia(RR - Ts - .03 + ivc), LT = A0 + (118 - A0) * Math.sin(Math.PI * .8), AT = LT + 3;
+  const lv = t => { if (t < ivc) return 10 + (A0 - 10) * ssf(0, ivc, t); if (t < Ts){ const u = (t - ivc) / (Ts - ivc); return A0 + (118 - A0) * Math.sin(Math.PI * u * .8); } if (t < Ts + ivr) return 6 + (LT - 6) * (1 - ssf(Ts, Ts + ivr, t)); return 6 + 2 * (t - Ts - ivr) / (RR - Ts - ivr) + 4 * gs(t, RR - .06, .03); };
+  const ao = t => { if (t < ivc) return dia(RR - Ts - .03 + t); if (t < Ts){ const u = (t - ivc) / (Ts - ivc); return lv(t) + (u > .75 ? (u - .75) * 12 : -.5); } if (t < Ts + .03){ const v = (t - Ts) / .03; return AT + (dia(0) - AT) * v - 5 * Math.sin(Math.PI * v); } return dia(t - Ts - .03); };
+  const la = t => 6 + 2 * gs(t, .035, .015) - 2 * gs(t, Ts * .6, Ts * .2) + 7 * gs(t, Ts + ivr * .6, .05) - 1.5 * gs(t, Ts + ivr + .06, .05) + 4 * gs(t, RR - .07, .03);
+  paper(g, W, H, P, Math.round(10 * d));
+  const top = 14 * d, ph = H * .62, y = v => top + ph - v / 130 * ph, x = t => 42 * d + t / RR * (W - 52 * d);
+  g.font = `500 ${11 * d}px Inter, system-ui, sans-serif`; g.fillStyle = P.mut; g.textAlign = 'right'; g.textBaseline = 'middle';
+  [0, 40, 80, 120].forEach(v => { g.fillText(v, 36 * d, y(v)); });
+  g.save(); g.translate(10 * d, top + ph / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText('mmHg', 0, 0); g.restore();
+  const curve = (f, col, w) => { g.strokeStyle = col; g.lineWidth = w * d; g.beginPath(); for (let i = 0; i <= 300; i++){ const t = i / 300 * RR; i ? g.lineTo(x(t), y(f(t))) : g.moveTo(x(t), y(f(t))); } g.stroke(); };
+  g.fillStyle = alpha(P.ink, .05); g.fillRect(x(0), top, x(Ts) - x(0), H - top);
+  curve(ao, P.sist, 2); curve(lv, P.ink, 2.2); curve(la, P.diast, 2);
+  g.textAlign = 'left'; g.font = `600 ${11.5 * d}px Inter, system-ui, sans-serif`;
+  g.fillStyle = P.sist; g.fillText('Aorta', x(Ts + .04), y(ao(Ts + .04)) - 10 * d);
+  g.fillStyle = P.ink; g.fillText('VI', x(Ts * .45), y(lv(Ts * .45)) - 12 * d);
+  g.fillStyle = P.diast; g.fillText('AI', x(Ts + ivr * .6), y(la(Ts + ivr * .6)) - 10 * d);
+  const evs = [[0, 'CM'], [ivc, 'AA'], [Ts, 'CA'], [Ts + ivr, 'AM']];
+  g.setLineDash([4 * d, 4 * d]); g.strokeStyle = alpha(P.ink, .35); g.lineWidth = d;
+  evs.forEach(([t]) => { g.beginPath(); g.moveTo(x(t), top); g.lineTo(x(t), H - 4 * d); g.stroke(); }); g.setLineDash([]);
+  g.fillStyle = P.mut; g.textAlign = 'center'; g.textBaseline = 'top'; evs.forEach(([t, s], i) => g.fillText(s, x(t) + (i % 2 ? 12 * d : -12 * d), top - 12 * d + 2 * d));
+  const cols = columns(r, ev.t, ev.t + RR, Math.round(x(RR) - x(0)));
+  g.lineWidth = Math.max(1, d * .9); wave(g, cols, x(0), top + ph + (H - top - ph) / 2 + 4 * d, H, ((H - top - ph) * .42) / pl.pk, P);
+  g.textAlign = 'left'; g.fillStyle = P.mut; g.fillText('Fonocardiograma', x(0) + 4 * d, top + ph + 6 * d);
+  if (pl.playing){ const tt = p - ev.t; g.fillStyle = P.acc; g.fillRect(x(tt) - d, top, 2 * d, H - top); }
+}
+function initFund(){
+  $('#fundToc').innerHTML = FUND.map((s, i) => `<a href="#fundamentos" data-go="f${i}">${s.t}</a>`).join('');
+  $('#fundBody').innerHTML = FUND.map((s, i) => `<div class="sec" id="f${i}"><h3>${s.t}</h3>${s.h}</div>`).join('') + refList(['nelson','moss','park','braun']);
+  const sel = `<label class="ctl">Sonido <select class="wsel">${['normal_nino','s3_fisio','s4','ep_leve','ea_valv','civ_peq','im','em','ea_sub','pca_peq'].map(id => `<option value="${id}">${esc(SOUND[id].n)}</option>`).join('')}</select></label>`;
+  wigPl = new Player($('#wigP'), {sound:'normal_nino', ctl:['hr','focus','resp','vol'], extra: sel, onFrame: wigDraw});
+  $('.wsel', $('#wigP')).onchange = e => wigPl.load(e.target.value, true);
+  new ResizeObserver(() => wigPl.draw()).observe($('#wigC').parentElement);
+}
+document.addEventListener('click', e => { const a = e.target.closest('[data-go]'); if (a){ e.preventDefault(); const t = document.getElementById(a.dataset.go); if (t) t.scrollIntoView({behavior:'smooth', block:'start'}); } });
+
+/* ---------- Inocentes ---------- */
+let inoPl = null, inoCur = null;
+const INO_POOL = ['still','flujo_pulmonar','zumbido_venoso','supraclavicular','pps_rn','civ_peq','civ_musc','cia_os','ep_leve','pca_peq','ea_sub','ea_valv'];
+function initIno(){
+  $('#inoCards').innerHTML = INOC.map(x => { const s = SOUND[x.s], c = s.car; return `<div class="card"><h3>${esc(s.n)}</h3><p>${L(s.id, 'Escuchar')}</p>
+   <table class="kv"><tr><td>Edad habitual</td><td>${esc(x.edad)}</td></tr><tr><td>Características</td><td>${esc(c.momento)}; ${esc(c.forma)}; tono ${esc(c.tono.toLowerCase())}</td></tr><tr><td>Localización</td><td>${esc(c.foco)}</td></tr><tr><td>Intensidad</td><td>${esc(c.int)}</td></tr><tr><td>Irradiación</td><td>${esc(c.irr)}</td></tr><tr><td>Posición y maniobras</td><td>${esc(c.extra)}</td></tr><tr><td>Mecanismo</td><td>${x.mec}</td></tr><tr><td>Diferencia con patológicos</td><td>${esc(x.dif)}</td></tr><tr><td>Signos de benignidad</td><td>S2: ${esc(c.s2.toLowerCase())}; sin clicks ni ruidos agregados; niño asintomático con pulsos, saturación y crecimiento normales.</td></tr></table></div>`; }).join('');
+  $('#inoVs').innerHTML = INOC_VS;
+  $('#inoRefs').innerHTML = refList(['park','nelson','frank','auc','moss']);
+  $('#inoQuiz').innerHTML = '<div id="inoQP"></div><div class="filters"><button class="btn" data-a="inocente">Inocente</button><button class="btn" data-a="patologico">Patológico</button><button class="btn" id="inoNext">Otro sonido</button></div><div id="inoFb"></div><p class="note" id="inoSc"></p>';
+  inoPl = new Player($('#inoQP'), {compact:true, ctl:['focus','vol'], note:false, sound:'still'});
+  const next = () => { let id; do { id = INO_POOL[Math.floor(Math.random() * INO_POOL.length)]; } while (id === inoCur); inoCur = id; inoPl.load(id); $('.pl-name', $('#inoQP')).textContent = 'Sonido misterioso'; $('.pl-cat', $('#inoQP')).textContent = '?'; $('.pl-cat', $('#inoQP')).className = 'badge pl-cat'; $('#inoFb').innerHTML = ''; $$('#inoQuiz [data-a]').forEach(b => b.disabled = false); };
+  $$('#inoQuiz [data-a]').forEach(b => b.onclick = () => {
+    const s = SOUND[inoCur], ok = (s.cat === 'inocente') === (b.dataset.a === 'inocente');
+    Store.d.ino.n++; if (ok) Store.d.ino.ok++; Store.save();
+    $$('#inoQuiz [data-a]').forEach(x => x.disabled = true);
+    $('#inoFb').innerHTML = `<div class="exp ${ok ? 'ok' : 'no'}"><b>${ok ? 'Correcto' : 'Incorrecto'}.</b> Era: <b>${esc(s.n)}</b> (${CAT[s.cat].toLowerCase()}). ${esc(s.car.momento)}; ${esc(s.car.foco)}. ${esc(s.car.extra)}</div>`;
+    $('#inoSc').textContent = `Aciertos acumulados: ${Store.d.ino.ok} de ${Store.d.ino.n}`;
+  });
+  $('#inoNext').onclick = next; next();
+  if (Store.d.ino.n) $('#inoSc').textContent = `Aciertos acumulados: ${Store.d.ino.ok} de ${Store.d.ino.n}`;
+}
+
+/* ---------- Cardiopatías ---------- */
+function initLes(){
+  $('#lesToc').innerHTML = LES.map(l => `<a href="#les-${l.id}">${l.g !== 'I' ? l.g + '. ' : ''}${l.t}</a>`).join('');
+  $('#lesBody').innerHTML = LES.map(l => `<div class="sec" id="les-${l.id}"><h3>${l.g !== 'I' ? l.g + '. ' : ''}${l.t}</h3><p>${l.snd.map(id => L(id)).join(' ')}</p>${l.h}</div>`).join('') + refList(['moss','nelson','park','braun','esc']);
+}
+
+/* ---------- Mapa ---------- */
+let mapPl = null, pendingMap = null;
+const RADP = {cuello:[[183,34],[217,34]], carotida_der:[[180,30]], axila_izq:[[372,188]], axila_der:[[28,188]]};
+const TORSO = 'M176,0 L176,34 C150,44 95,48 62,68 C42,80 36,108 38,150 L44,340 L356,340 L362,150 C364,108 358,80 338,68 C305,48 250,44 224,34 L224,0 Z';
+function chestSVG(back){
+  const ribs = [118,152,186,220,254].map(yy => back ? '' : `<path d="M${200 - 18},${yy} C150,${yy - 6} 100,${yy + 4} 70,${yy + 22}" fill="none" stroke="var(--line)" stroke-width="1.5"/><path d="M${200 + 18},${yy} C250,${yy - 6} 300,${yy + 4} 330,${yy + 22}" fill="none" stroke="var(--line)" stroke-width="1.5"/>`).join('');
+  return `<defs><marker id="ar${back ? 'b' : 'f'}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--acc)"/></marker></defs>
+   <path d="${TORSO}" fill="var(--bg2)" stroke="var(--line)" stroke-width="2"/>${ribs}
+   ${back ? '<line x1="200" y1="40" x2="200" y2="330" stroke="var(--line)" stroke-width="3" stroke-dasharray="6 6"/><path d="M110,90 L178,100 L170,210 L118,190 Z M290,90 L222,100 L230,210 L282,190 Z" fill="none" stroke="var(--line)" stroke-width="2"/>'
+          : '<path d="M108,74 C140,70 170,76 192,82 M208,82 C230,76 260,70 292,74" fill="none" stroke="var(--mut)" stroke-width="2.5" stroke-linecap="round"/><rect x="190" y="84" width="20" height="168" rx="6" fill="var(--bg3)" stroke="var(--line)"/><circle cx="140" cy="205" r="3.5" fill="var(--mut)"/><circle cx="260" cy="205" r="3.5" fill="var(--mut)"/><line x1="262" y1="96" x2="262" y2="300" stroke="var(--line)" stroke-dasharray="3 5"/><text x="266" y="296" style="font-size:10px;fill:var(--mut)">LMC</text>'}
+   <g class="heat"></g><g class="rad"></g><g class="pts"></g>`;
+}
+function mapUpdate(pl){
+  pl = pl && pl.snd ? pl : mapPl; const s = pl.snd, F = pl.st.focus, ty = s.tipo === 'ruidos' ? 'ink' : s.tipo;
+  const w = {}; let mx = 0;
+  FOCUS_ORDER.forEach(f => { w[f] = 0; (s.m || []).forEach(m => { w[f] = Math.max(w[f], (m.foci ? m.foci[f] : 0) * Synth.GR[m.grade]); }); mx = Math.max(mx, w[f]); });
+  const col = `var(--${ty === 'ink' ? 'ink' : ty})`;
+  const pos = f => f === 'do' ? [178, 140] : [FOCI[f].x, FOCI[f].y];
+  ['F', 'B'].forEach(side => {
+    const svg = $('#chest' + side), fs = FOCUS_ORDER.filter(f => side === 'B' ? f === 'do' : f !== 'do');
+    $('.heat', svg).innerHTML = mx ? fs.map(f => { const v = w[f] / mx, [x, y] = pos(f); return v > .02 ? `<circle cx="${x}" cy="${y}" r="${10 + 30 * v}" fill="${col}" opacity="${.12 + .4 * v}"/>` : ''; }).join('') : '';
+    $('.pts', svg).innerHTML = fs.map(f => { const [x, y] = pos(f); const lab = side === 'B' ? 'Interescapular' : FOCI[f].n.replace(' (ápex)', '').replace('Supraclavicular / cuello', 'Supraclav.').replace('Infraclavicular izq.', 'Infraclav.').replace('Axila izquierda', 'Axila'); const right = x > 200 || side === 'B';
+      return `<g class="fo ${f === F ? 'on' : ''}" data-f="${f}" tabindex="0" role="button" aria-label="Foco ${FOCI[f].n}"><circle class="hit" cx="${x}" cy="${y}" r="20"/><circle class="pt" cx="${x}" cy="${y}" r="7"/><text x="${side === 'B' ? x - 12 : right ? x + 12 : x - 12}" y="${y + 4}" text-anchor="${side === 'B' || !right ? 'end' : 'start'}">${lab}</text></g>`; }).join('');
+    const rad = (s.rad || []).filter(t => side === 'B' ? t === 'espalda' : t !== 'espalda');
+    const from = pos(s.foco === 'do' ? 'pu' : s.foco);
+    $('.rad', svg).innerHTML = side === 'B' ? (rad.length ? `<path d="M240,70 C232,100 205,120 188,134" fill="none" stroke="var(--acc)" stroke-width="2.5" marker-end="url(#arb)"/><text x="244" y="66" text-anchor="start" style="fill:var(--acc)">irradia</text>` : '')
+      : rad.flatMap(t => (RADP[t] || []).map(([x, y]) => `<path d="M${from[0]},${from[1]} Q${(from[0] + x) / 2 + (x > from[0] ? 10 : -10)},${(from[1] + y) / 2} ${x},${y}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-dasharray="5 4" marker-end="url(#arf)"/>`)).join('');
+  });
+  const tip = mx ? `Máximo en <b>${FOCI[FOCUS_ORDER.reduce((a, b) => w[b] > w[a] ? b : a)].n}</b>. Irradiación: ${esc(s.car.irr)}.` : 'Sin soplo: compará cómo cambian S1 (más intenso en ápex y BEI) y S2 (más intenso en la base; P2 casi solo en foco pulmonar).';
+  $('#mapInfo').innerHTML = `<p>${tip} Foco actual: <b>${FOCI[F].n}</b> — ${FOCI[F].d}.</p>`;
+}
+function initMap(){
+  $('#chestF').innerHTML = chestSVG(false); $('#chestB').innerHTML = chestSVG(true);
+  $('#mapSel').innerHTML = optionsHTML(); $('#mapSel').value = 'ep_leve';
+  mapPl = new Player($('#mapPl'), {sound:'ep_leve', onFocus: () => mapUpdate(), onRender: p => mapUpdate(p)});
+  $('#mapSel').onchange = e => mapPl.load(e.target.value, true);
+  const act = e => { const g = e.target.closest('.fo'); if (!g) return; mapPl.setFocus(g.dataset.f); if (!mapPl.playing) mapPl.start(); };
+  ['#chestF', '#chestB'].forEach(id => { $(id).addEventListener('click', act); $(id).addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); act(e); } }); });
+  mapUpdate();
+}
+
+/* ---------- Neonatología ---------- */
+let neoPl = null;
+const neoAo = p => p < 1 ? .55 + .45 * Math.sin(Math.PI * p * .8) : .55 + .26 * Math.exp(-(p - 1) * 2.5);
+// Cociente PA/Ao: sistólico = R; diastólico más alto con RVP elevada (la pulmonar no se vacía), cae cuando la RVP baja
+const neoRd = R => R >= 1 ? R : R >= .8 ? 1 : 1 - 2 * (.8 - R) ** 2;
+function neoPA(p, R, big){ const t = Math.min(1, Math.max(0, (p - 1) / .15)), k = R + (neoRd(R) - R) * t * t * (3 - 2 * t); let pa = neoAo(p) * k; if (big) pa = pa + (neoAo(p) - pa) * .6; return pa; }
+function neoSound(){
+  const R = +$('#neoR').value, big = $('#neoD').value === 'gra';
+  return {id:'neo_ductus', n:'Ductus en la transición (simulación)', cat:'patologico', tipo:'cont', hr:150, foco:'ic',
+    s2:{mode: R > .7 || big ? 'estrecho' : 'fisio', p2: 1 + Math.max(0, R - .3) * 1.2 + (big ? .3 : 0)},
+    m:[{shape:'custom', from:.05, to:1.95, f:290, grade:4, tex:'maquinaria', foci: W({ic:1,pu:.85,erb:.5,ao:.35,do:.3,tr:.25,mi:.2}), fn: p => Math.max(0, (neoAo(p) - neoPA(p, R, big) - .06) / .38)}],
+    car:{momento:'', foco:'', irr:'', int:'', tono:'', forma:'', s2:'', extra:''}};
+}
+function neoUpdate(){
+  const R = +$('#neoR').value, big = $('#neoD').value === 'gra';
+  $('#neoRo').textContent = R.toFixed(2);
+  let sys = 0, dia = 0, neg = 0;
+  for (let i = 0; i <= 200; i++){ const p = i / 100, g = neoAo(p) - neoPA(p, R, big); if (g < 0) neg++; if (g > .06) p < 1 ? sys++ : dia++; }
+  const stage = R >= 1 ? 'Primeras horas o HTPP: presión pulmonar igual o mayor que la sistémica' : R >= .65 ? 'Primeros días: RVP en descenso' : R >= .35 ? 'Fin de la primera semana a semanas' : 'Lactante: RVP baja';
+  let st, tx;
+  if (sys < 8 && dia < 8){ st = 'Sin soplo audible'; tx = neg > 20 ? 'Flujo bidireccional o derecha–izquierda de baja velocidad: no hay turbulencia. Buscar diferencia de saturación pre/postductal.' : 'Presiones casi iguales: el ductus puede ser grande y silente.'; }
+  else if (dia < 15){ st = 'Soplo sistólico'; tx = 'Solo hay gradiente aorta–pulmonar significativo en sístole: patrón típico del RN y del prematuro con RVP aún elevada.'; }
+  else { st = 'Soplo continuo "en maquinaria"'; tx = 'La aorta supera a la pulmonar en sístole y diástole: flujo y soplo continuos con pico alrededor de S2.'; }
+  if (big && st !== 'Sin soplo audible') tx += ' Con ductus grande las presiones tienden a igualarse: menor gradiente, soplo más suave, P2 más intenso y riesgo de hipertensión pulmonar.';
+  $('#neoState').textContent = `${stage}. → ${st}`; $('#neoTxt').textContent = tx;
+  neoPl.load(neoSound(), true); $('.pl-name', $('#neoPl')).textContent = 'Ductus en la transición (simulación)';
+  neoDraw();
+}
+function neoDraw(){
+  const c = $('#neoC'); if (!c.parentElement.clientWidth) return;
+  const d = Math.min(2, devicePixelRatio || 1), W = Math.round(c.parentElement.clientWidth * d), H = Math.round(c.parentElement.clientHeight * d);
+  c.width = W; c.height = H;
+  const g = c.getContext('2d'), P = pal(), R = +$('#neoR').value, big = $('#neoD').value === 'gra';
+  paper(g, W, H, P, Math.round(10 * d));
+  const x = p => 14 * d + p / 2 * (W - 28 * d), y = v => H - 34 * d - v * (H - 60 * d);
+  for (let i = 0; i < 200; i++){ const p = i / 100, a = neoAo(p), b = neoPA(p, R, big); g.fillStyle = alpha(a >= b ? P.ok : P.diast, .22); g.fillRect(x(p), y(Math.max(a, b)), x(p + .01) - x(p) + 1, y(Math.min(a, b)) - y(Math.max(a, b))); }
+  const line = (f, col) => { g.strokeStyle = col; g.lineWidth = 2.4 * d; g.beginPath(); for (let i = 0; i <= 200; i++){ const p = i / 100; i ? g.lineTo(x(p), y(f(p))) : g.moveTo(x(p), y(f(p))); } g.stroke(); };
+  line(neoAo, P.sist); line(p => neoPA(p, R, big), P.diast);
+  g.strokeStyle = alpha(P.ink, .4); g.setLineDash([4 * d, 4 * d]); g.beginPath(); g.moveTo(x(1), 8 * d); g.lineTo(x(1), H - 26 * d); g.stroke(); g.setLineDash([]);
+  g.font = `600 ${12 * d}px Inter, system-ui, sans-serif`; g.textBaseline = 'top'; g.textAlign = 'left';
+  g.fillStyle = P.sist; g.fillText('Presión aórtica', x(.05), 8 * d); g.fillStyle = P.diast; g.fillText('Presión pulmonar', x(.05), 24 * d);
+  g.fillStyle = P.mut; g.textAlign = 'center'; g.fillText('S1', x(0) + 8 * d, H - 22 * d); g.fillText('S2', x(1), H - 22 * d); g.fillText('Sístole', x(.5), H - 22 * d); g.fillText('Diástole', x(1.5), H - 22 * d);
+  g.textAlign = 'right'; g.fillStyle = P.ok; g.fillText('verde: izq.→der.', W - 10 * d, 8 * d); g.fillStyle = P.diast; g.fillText('azul: der.→izq.', W - 10 * d, 24 * d);
+}
+function initNeo(){
+  neoPl = new Player($('#neoPl'), {sound: neoSound(), ctl:['hr','focus','resp','vol']});
+  $('#neoR').oninput = () => $('#neoRo').textContent = (+$('#neoR').value).toFixed(2);
+  $('#neoR').onchange = neoUpdate; $('#neoD').onchange = neoUpdate;
+  new ResizeObserver(neoDraw).observe($('#neoC').parentElement);
+  $('#neoToc').innerHTML = NEO.map((s, i) => `<a href="#neonatal" data-go="n${i}">${s.t}</a>`).join('');
+  $('#neoBody').innerHTML = NEO.map((s, i) => `<div class="sec" id="n${i}"><h3>${s.t}</h3>${s.h}</div>`).join('') + refList(['oxi','nelson','moss','park']);
+  neoUpdate();
+}
+
+/* ---------- Preguntas (casos y examen) ---------- */
+function askHTML(q, idx){ const ord = shuffle(q.o.map((t, i) => i)); return {ord, html:`<div class="opts">${ord.map(i => `<button class="opt" data-i="${i}">${esc(q.o[i])}</button>`).join('')}</div><div class="fb"></div>`}; }
+function bindAsk(box, q, cb){
+  $$('.opt', box).forEach(b => b.onclick = () => {
+    const i = +b.dataset.i, ok = i === q.a;
+    $$('.opt', box).forEach(x => { x.disabled = true; if (+x.dataset.i === q.a) x.classList.add('ok'); });
+    if (!ok) b.classList.add('no');
+    $('.fb', box).innerHTML = `<div class="exp ${ok ? 'ok' : 'no'}"><b>${ok ? 'Correcto.' : 'Incorrecto.'}</b> ${q.e}</div>`;
+    cb(ok, i);
+  });
+}
+
+/* ---------- Casos ---------- */
+let caseFilter = 'Todos', casePl = null;
+function casesList(){
+  const root = $('#casosRoot');
+  const list = CASES.filter(c => caseFilter === 'Todos' || c.dif === caseFilter);
+  root.innerHTML = `<h2 style="margin-top:0">Simulador de casos clínicos</h2><p class="lead">Casos ficticios con fines docentes. Cada uno incluye examen físico, auscultación simulada y preguntas con explicación.</p>
+   <div class="filters">${['Todos','Básico','Intermedio','Avanzado'].map(f => `<button class="btn ${f === caseFilter ? 'pri' : ''}" data-f="${f}">${f}</button>`).join('')}</div>
+   <div class="cards">${list.map(c => { const s = Store.d.cases[c.id]; return `<button class="lvl" data-c="${c.id}"><span class="badge">${c.dif}</span><strong>${esc(c.t)}</strong><span class="note">${esc(c.d.Edad || '')} · ${esc(c.d.Motivo)}</span>${s ? `<span class="note">Mejor resultado: ${s.best}/${s.n}</span>` : ''}</button>`; }).join('')}</div>`;
+  $$('[data-f]', root).forEach(b => b.onclick = () => { caseFilter = b.dataset.f; casesList(); });
+  $$('[data-c]', root).forEach(b => b.onclick = () => caseRun(CASES.find(c => c.id === b.dataset.c)));
+}
+function caseRun(c){
+  const root = $('#casosRoot'); if (casePl) casePl.stop();
+  root.innerHTML = `<button class="btn" id="cBack">← Volver a la lista</button><h2>${esc(c.t)} <span class="badge">${c.dif}</span></h2>
+   <dl class="vitals">${Object.entries(c.d).filter(([k]) => k !== 'Soplo').map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+   <div class="grid2" style="align-items:start"><div><h4>Auscultación</h4><p>${esc(c.d.Soplo)}</p><div id="cPl"></div></div><div id="cQ"></div></div>`;
+  $('#cBack').onclick = () => { if (casePl) casePl.stop(); casesList(); };
+  casePl = new Player($('#cPl'), {compact:true, sound:c.snd, ctl:['focus','resp','vol']});
+  $('.pl-name', $('#cPl')).textContent = 'Auscultación del caso'; $('.pl-cat', $('#cPl')).hidden = true;
+  let k = 0, okN = 0;
+  const show = () => {
+    if (k >= c.q.length){
+      const prev = Store.d.cases[c.id]; Store.d.cases[c.id] = {best: Math.max(okN, prev ? prev.best : 0), last: okN, n: c.q.length, date: Date.now()}; Store.save();
+      $('#cQ').insertAdjacentHTML('beforeend', `<div class="qbox"><h4>Resultado: ${okN} de ${c.q.length}</h4><p>Diagnóstico del caso: <b>${esc(SOUND[c.snd].n)}</b>. ${esc(SOUND[c.snd].car.extra)}</p><div class="filters"><button class="btn pri" id="cRe">Repetir caso</button><button class="btn" id="cLs">Otro caso</button></div></div>`);
+      $('#cRe').onclick = () => caseRun(c); $('#cLs').onclick = () => { if (casePl) casePl.stop(); casesList(); };
+      return;
+    }
+    const q = c.q[k], a = askHTML(q);
+    const box = document.createElement('div'); box.className = 'qbox'; box.innerHTML = `<h4>${k + 1}. ${esc(q.q)}</h4>${a.html}`;
+    $('#cQ').appendChild(box);
+    bindAsk(box, q, ok => { if (ok) okN++; k++; const n = document.createElement('button'); n.className = 'btn pri'; n.textContent = k < c.q.length ? 'Siguiente pregunta' : 'Ver resultado'; n.style.marginTop = '10px'; n.onclick = () => { n.remove(); show(); }; box.appendChild(n); });
+  };
+  show();
+  root.scrollIntoView({block:'start'});
+}
+
+/* ---------- Examen ---------- */
+let exPl = null;
+function audioQ(level){
+  const pool = EXAM[level].pool, id = pool[Math.floor(Math.random() * pool.length)], s = SOUND[id];
+  if (level === 2 && Math.random() < .45){
+    return {snd:id, q:'Escuchá (podés cambiar de foco). ¿El soplo es inocente o patológico?', o:['Inocente','Patológico'], a: s.cat === 'inocente' ? 0 : 1, e:`Era ${esc(s.n)}: ${esc(s.car.momento)}; ${esc(s.car.foco)}. ${esc(s.car.extra)}`};
+  }
+  const others = shuffle(pool.filter(x => x !== id)).slice(0, 3);
+  const o = [s.n, ...others.map(x => SOUND[x].n)];
+  return {snd:id, q:'Escuchá (podés cambiar de foco). ¿Qué sonido es?', o, a:0, e:`${esc(s.n)}: ${esc(s.car.momento)}; foco ${esc(s.car.foco.toLowerCase())}; S2 ${esc(s.car.s2.toLowerCase())}. ${esc(s.car.extra)}`};
+}
+function buildExam(level){
+  const E = EXAM[level];
+  if (E.cases){
+    const qs = CASES.filter(c => c.dif !== 'Básico').flatMap(c => c.q.map(q => Object.assign({}, q, {snd:c.snd, q:`${c.t} (${c.d.Edad}; ${c.d.Motivo.toLowerCase()}). ${c.d.Soplo} — ${q.q}`})));
+    return shuffle(qs).slice(0, 10);
+  }
+  let qs = [];
+  if (E.audio) qs = qs.concat(shuffle(E.audio).slice(0, 5));
+  else { const used = new Set(); while (qs.length < 5){ const q = audioQ(level); if (!used.has(q.snd)){ used.add(q.snd); qs.push(q); } } }
+  qs = qs.concat(shuffle(E.txt).slice(0, 10 - qs.length));
+  return shuffle(qs);
+}
+function examHome(){
+  const root = $('#examRoot'); if (exPl) exPl.stop();
+  const best = l => { const xs = Store.d.exams.filter(e => e.level == l); return xs.length ? Math.max(...xs.map(e => Math.round(e.score / e.total * 100))) + ' %' : 'Sin intentos'; };
+  root.innerHTML = `<h2 style="margin-top:0">Modo examen</h2><p class="lead">Diez preguntas al azar por nivel, con audio y casos. Al terminar verás tu puntaje, el porcentaje y la explicación de cada error. Los resultados se guardan en este navegador.</p>
+   <div class="cards">${[1,2,3,4,5].map(l => `<button class="lvl" data-l="${l}"><span class="badge">Nivel ${l}</span><strong>${EXAM[l].t}</strong><span class="note">Mejor: ${best(l)}</span></button>`).join('')}</div>`;
+  $$('[data-l]', root).forEach(b => b.onclick = () => examRun(+b.dataset.l));
+}
+function examRun(level){
+  const root = $('#examRoot'), qs = buildExam(level); let k = 0, okN = 0; const errs = [];
+  const show = () => {
+    if (exPl){ exPl.stop(); exPl = null; }
+    if (k >= qs.length) return examEnd(level, okN, qs.length, errs);
+    const q = qs[k], a = askHTML(q);
+    root.innerHTML = `<div class="filters" style="justify-content:space-between;align-items:center"><span class="badge">Nivel ${level} · ${EXAM[level].t}</span><span class="note">Pregunta ${k + 1} de ${qs.length} · ${okN} correctas</span></div>
+     <div class="bar"><b style="width:${k / qs.length * 100}%"></b></div>
+     <div class="qbox"><h4>${esc(q.q)}</h4>${q.snd ? '<div id="exPl"></div>' : ''}${a.html}<div class="filters" style="margin-top:10px"><button class="btn" id="exQuit">Salir</button></div></div>`;
+    if (q.snd){ exPl = new Player($('#exPl'), {compact:true, sound:q.snd, ctl:['focus','resp','vol'], note:false}); $('.pl-name', $('#exPl')).textContent = 'Auscultación'; const cb = $('.pl-cat', $('#exPl')); cb.textContent = ''; cb.className = 'badge pl-cat'; cb.hidden = true; }
+    $('#exQuit').onclick = examHome;
+    const box = $('.qbox', root);
+    bindAsk(box, q, (ok, i) => { if (ok) okN++; else errs.push({q, i}); k++; const n = document.createElement('button'); n.className = 'btn pri'; n.textContent = k < qs.length ? 'Siguiente' : 'Ver resultado'; n.onclick = show; $('#exQuit').before(n); if (q.snd){ const cb = $('.pl-cat', $('#exPl')); cb.hidden = false; cb.textContent = SOUND[q.snd].n; } });
+  };
+  show();
+}
+function examEnd(level, ok, n, errs){
+  Store.d.exams.push({level, score: ok, total: n, date: Date.now()}); Store.save();
+  const pct = Math.round(ok / n * 100);
+  $('#examRoot').innerHTML = `<h2 style="margin-top:0">Resultado · Nivel ${level}</h2><div class="grid2"><div><div class="big">${pct} %</div><p>${ok} de ${n} respuestas correctas.</p></div><div><div class="bar" style="height:14px;margin-top:20px"><b style="width:${pct}%;background:${pct >= 70 ? 'var(--ok)' : 'var(--warn)'}"></b></div><p class="note">${pct >= 80 ? 'Muy bien: podés pasar al siguiente nivel.' : pct >= 60 ? 'Aceptable: repasá los errores y repetí.' : 'Conviene repasar el módulo correspondiente antes de repetir.'}</p></div></div>
+   ${errs.length ? `<h3>Errores explicados</h3>${errs.map(({q, i}) => `<div class="qbox"><h4>${esc(q.q)}</h4><p><span class="c-pat">Tu respuesta:</span> ${esc(q.o[i])}<br><span class="c-ino">Correcta:</span> ${esc(q.o[q.a])}</p><div class="exp">${q.e}</div></div>`).join('')}` : '<p>Sin errores.</p>'}
+   <div class="filters"><button class="btn pri" id="exAgain">Repetir nivel</button><button class="btn" id="exHome">Elegir otro nivel</button></div>`;
+  $('#exAgain').onclick = () => examRun(level); $('#exHome').onclick = examHome;
+}
+
+/* ---------- Progreso ---------- */
+function progress(){
+  const d = Store.d, heard = Object.keys(d.heard).filter(id => SOUND[id]).length, cs = Object.keys(d.cases).length;
+  const lv = [1,2,3,4,5].map(l => { const xs = d.exams.filter(e => e.level == l); const b = xs.length ? Math.max(...xs.map(e => Math.round(e.score / e.total * 100))) : 0; return {l, n: xs.length, b}; });
+  $('#progRoot').innerHTML = `<h2 style="margin-top:0">Tu progreso</h2><p class="lead">Guardado solo en este navegador y dispositivo.</p>
+   <div class="grid3"><div class="card"><div class="big">${heard}<span class="note" style="font-size:18px"> / ${SOUNDS.length}</span></div><p>Sonidos escuchados</p></div>
+   <div class="card"><div class="big">${cs}<span class="note" style="font-size:18px"> / ${CASES.length}</span></div><p>Casos clínicos completados</p></div>
+   <div class="card"><div class="big">${d.exams.length}</div><p>Exámenes realizados</p></div></div>
+   <h3>Mejor resultado por nivel</h3>${lv.map(x => `<div style="display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr) 4.5em;gap:12px;align-items:center;margin:8px 0"><span>Nivel ${x.l} · ${EXAM[x.l].t}</span><div class="bar"><b style="width:${x.b}%"></b></div><span style="text-align:right;font-variant-numeric:tabular-nums">${x.n ? x.b + ' %' : '—'}</span></div>`).join('')}
+   <h3>Últimos exámenes</h3>${d.exams.length ? `<table><thead><tr><th>Fecha</th><th>Nivel</th><th style="text-align:right">Puntaje</th></tr></thead><tbody>${d.exams.slice(-8).reverse().map(e => `<tr><td>${new Date(e.date).toLocaleString('es-AR', {dateStyle:'short', timeStyle:'short'})}</td><td>${e.level}</td><td style="text-align:right">${e.score}/${e.total}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Todavía no hiciste ningún examen.</p>'}
+   <h3>Sonidos pendientes</h3><p>${SOUNDS.filter(s => !d.heard[s.id]).map(s => L(s.id)).join(' ') || '<span class="note">Escuchaste todos.</span>'}</p>
+   <div class="confirm" id="rst"><button class="btn" id="rst1">Borrar progreso</button></div>`;
+  $('#rst1').onclick = () => { $('#rst').innerHTML = '<span>¿Borrar todo el progreso de este navegador?</span><button class="btn pri" id="rsty">Sí, borrar</button><button class="btn" id="rstn">Cancelar</button>'; $('#rsty').onclick = () => { Store.d = {}; Store.save(); Store.load(); progress(); }; $('#rstn').onclick = progress; };
+}
+
+/* ---------- Referencias ---------- */
+function refs(){
+  $('#refRoot').innerHTML = `<h2 style="margin-top:0">Referencias y alcance</h2>
+   <h3>Bibliografía principal</h3><ol>${Object.values(REFS).map(r => `<li>${r}</li>`).join('')}</ol>
+   <p class="note">Las ediciones citadas son las vigentes al momento de desarrollar la app; verificá la edición disponible en tu biblioteca. No se citan páginas ni DOI para evitar referencias inexactas.</p>
+   <h3>Cómo se distingue la información</h3><p>${T.ev} contenido respaldado por textos de referencia o guías. ${T.fi} explicación fisiológica aceptada. ${T.si} representación simplificada con fines docentes. ${T.co} tema con evidencia en revisión o controvertido.</p>
+   <h3>Sobre los sonidos</h3><p>Todos los sonidos de esta versión son <b>sintéticos</b>, generados en el navegador a partir de parámetros temporales (momento en el ciclo, duración, configuración) y acústicos (frecuencia dominante, timbre, intensidad por foco). Reproducen de forma razonable la estructura de cada hallazgo, pero <b>no son grabaciones clínicas</b> ni sustituyen la práctica con pacientes reales. No se incorporaron grabaciones reales porque esta versión no incluye material con licencia verificada; la base de datos está preparada para sumar audios en el futuro.</p>
+   <h3>Limitaciones conocidas</h3><ul><li>Las intensidades por foco y la irradiación son aproximaciones docentes.</li><li>El frémito, el impulso precordial y los pulsos no pueden representarse con audio.</li><li>Los altavoces pequeños no reproducen bien los sonidos graves (S3, S4, retumbos).</li><li>El progreso se guarda solo en este navegador.</li><li>Los casos clínicos son ficticios. La app es una herramienta educativa y no reemplaza el juicio clínico, el ecocardiograma ni las guías institucionales.</li></ul>`;
+}
+
+/* ---------- Router ---------- */
+const VIEWS = ['simulador','fundamentos','inocentes','cardiopatias','mapa','neonatal','casos','examen','progreso','referencias'];
+const inited = {};
+const INIT = {simulador: initSim, fundamentos: initFund, inocentes: initIno, cardiopatias: initLes, mapa: initMap, neonatal: initNeo, casos: casesList, examen: examHome, progreso: progress, referencias: refs};
+function route(){
+  let h = location.hash.slice(1), target = null;
+  if (h.startsWith('les-')){ target = h; h = 'cardiopatias'; }
+  if (!VIEWS.includes(h)) h = 'simulador';
+  if (abTimer && h !== 'simulador') stopAB();
+  $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + h));
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + h));
+  const on = $('#nav a.on'); if (on) on.scrollIntoView({block:'nearest', inline:'nearest'});
+  if (!inited[h]){ inited[h] = true; INIT[h](); }
+  else if (h === 'progreso') progress();
+  if (AC.cur && AC.cur !== dockPl && !AC.cur.el.closest('.view.on')) AC.cur.stop();
+  if (h === 'simulador' && pendingSim){ simPl.load(pendingSim); pendingSim = null; if (dockPl.playing){ dockPl.stop(); } }
+  if (h === 'mapa' && pendingMap){ $('#mapSel').value = pendingMap; mapPl.load(pendingMap); pendingMap = null; }
+  if (target){ requestAnimationFrame(() => { const t = document.getElementById(target); if (t) t.scrollIntoView({block:'start'}); }); }
+  else window.scrollTo(0, 0);
+  // redibujar reproductores de la vista (tamaño real recién visible)
+  requestAnimationFrame(() => [simPl, plA, plB, wigPl, mapPl, neoPl, inoPl].forEach(p => p && p.el.closest('.view.on') && p.resize()));
+}
+window.addEventListener('hashchange', route);
+route();
+}
+
+</script>
+<script>try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}</script>
+</body>
+</html>
